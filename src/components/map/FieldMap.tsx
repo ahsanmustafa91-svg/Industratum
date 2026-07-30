@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useGoogleMaps } from "@/hooks/useGoogleMaps";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Pencil, Trash2, Crosshair, Check } from "lucide-react";
+import { centroidOf, ringAreaHa, type LatLng } from "@/lib/geo";
+import { cn } from "@/lib/utils";
+
+export type FieldMapProps = {
+  initialRing?: LatLng[];
+  center?: LatLng;
+  editable?: boolean;
+  className?: string;
+  ndvi?: number | null;
+  onChange?: (payload: { ring: LatLng[]; areaHa: number; centroid: LatLng } | null) => void;
+};
+
+const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
+
+function ndviColor(ndvi: number | null | undefined) {
+  if (ndvi == null) return "#4c8c3f";
+  if (ndvi >= 0.66) return "#1f7a34";
+  if (ndvi >= 0.45) return "#5aa845";
+  if (ndvi >= 0.28) return "#c98a1e";
+  return "#b4462c";
+}
+
+export default function FieldMap({
+  initialRing,
+  center,
+  editable = false,
+  className,
+  ndvi,
+  onChange,
+}: FieldMapProps) {
+  const { ready, error } = useGoogleMaps();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const polygonRef = useRef<google.maps.Polygon | null>(null);
+  const markersRef = useRef<google.maps.Marker[]>([]);
+  const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
+  const drawingRef = useRef(false);
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+
+  const [opacity, setOpacity] = useState(35);
+  const [drawing, setDrawing] = useState(false);
+  const [vertexCount, setVertexCount] = useState(initialRing?.length ?? 0);
+
+  const emit = useCallback(() => {
+    const polygon = polygonRef.current;
+    if (!polygon) {
+      setVertexCount(0);
+      changeRef.current?.(null);
+      return;
+    }
+    const ring: LatLng[] = polygon
+      .getPath()
+      .getArray()
+      .map((point) => ({ lat: point.lat(), lng: point.lng() }));
+    setVertexCount(ring.length);
+    if (ring.length < 3) {
+      changeRef.current?.(null);
+      return;
+    }
+    changeRef.current?.({ ring, areaHa: ringAreaHa(ring), centroid: centroidOf(ring) });
+  }, []);
+
+  const clearVertexMarkers = useCallback(() => {
+    markersRef.current.forEach((marker) => marker.setMap(null));
+    markersRef.current = [];
+  }, []);
+
+  const createPolygon = useCallback(
+    (ring: LatLng[], isEditable: boolean) => {
+      const map = mapRef.current;
+      if (!map) return null;
+      const polygon = new google.maps.Polygon({
+        paths: ring,
+        map,
+        editable: isEditable,
+        draggable: false,
+        strokeColor: ndviColor(ndvi),
+        strokeWeight: 2,
+        fillColor: ndviColor(ndvi),
+        fillOpacity: 0.35,
+      });
+      polygonRef.current = polygon;
+      const path = polygon.getPath();
+      ["insert_at", "remove_at", "set_at"].forEach((event) =>
+        google.maps.event.addListener(path, event, emit),
+      );
+      return polygon;
+    },
+    [emit, ndvi],
+  );
+
+  useEffect(() => {
+    if (!ready || !containerRef.current || mapRef.current) return;
+
+    const start = center ?? (initialRing?.length ? centroidOf(initialRing) : DEFAULT_CENTER);
+    const map = new google.maps.Map(containerRef.current, {
+      center: start,
+      zoom: initialRing?.length ? 16 : 12,
+      mapTypeId: "hybrid",
+      mapTypeControl: true,
+      streetViewControl: false,
+      fullscreenControl: true,
+      gestureHandling: "greedy",
+      clickableIcons: false,
+    });
+    mapRef.current = map;
+
+    if (initialRing?.length) {
+      createPolygon(initialRing, editable);
+      const bounds = new google.maps.LatLngBounds();
+      initialRing.forEach((point) => bounds.extend(point));
+      map.fitBounds(bounds);
+      if (editable) emit();
+    }
+
+    return () => {
+      clickListenerRef.current?.remove();
+      clearVertexMarkers();
+      polygonRef.current?.setMap(null);
+      polygonRef.current = null;
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  useEffect(() => {
+    polygonRef.current?.setOptions({ fillOpacity: opacity / 100 });
+  }, [opacity]);
+
+  const stopDrawing = useCallback(() => {
+    drawingRef.current = false;
+    setDrawing(false);
+    clickListenerRef.current?.remove();
+    clickListenerRef.current = null;
+    clearVertexMarkers();
+    polygonRef.current?.setOptions({ editable: true });
+    emit();
+  }, [clearVertexMarkers, emit]);
+
+  const startDrawing = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    clearVertexMarkers();
+    polygonRef.current?.setMap(null);
+    polygonRef.current = null;
+    changeRef.current?.(null);
+    setVertexCount(0);
+
+    const polygon = createPolygon([], false);
+    if (!polygon) return;
+
+    drawingRef.current = true;
+    setDrawing(true);
+    clickListenerRef.current?.remove();
+    clickListenerRef.current = google.maps.event.addListener(
+      map,
+      "click",
+      (event: google.maps.MapMouseEvent) => {
+        if (!drawingRef.current || !event.latLng) return;
+        polygon.getPath().push(event.latLng);
+        const marker = new google.maps.Marker({
+          position: event.latLng,
+          map,
+          clickable: false,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 5,
+            fillColor: "#ffffff",
+            fillOpacity: 1,
+            strokeColor: ndviColor(ndvi),
+            strokeWeight: 2,
+          },
+        });
+        markersRef.current.push(marker);
+      },
+    );
+  }, [clearVertexMarkers, createPolygon, ndvi]);
+
+  const clearPolygon = () => {
+    clickListenerRef.current?.remove();
+    clickListenerRef.current = null;
+    drawingRef.current = false;
+    setDrawing(false);
+    clearVertexMarkers();
+    polygonRef.current?.setMap(null);
+    polygonRef.current = null;
+    setVertexCount(0);
+    changeRef.current?.(null);
+  };
+
+  const locateMe = () => {
+    if (!navigator.geolocation || !mapRef.current) return;
+    navigator.geolocation.getCurrentPosition((position) => {
+      mapRef.current?.setCenter({
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+      });
+      mapRef.current?.setZoom(15);
+    });
+  };
+
+  if (error) {
+    return (
+      <Alert variant="destructive" className={className}>
+        <AlertTitle>Map unavailable</AlertTitle>
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  return (
+    <div className={cn("space-y-3", className)}>
+      <div className="relative overflow-hidden rounded-xl border border-border shadow-field">
+        <div ref={containerRef} className="h-[380px] w-full bg-muted sm:h-[460px]" />
+        {!ready && (
+          <div className="absolute inset-0 grid place-items-center bg-muted text-sm text-muted-foreground">
+            Loading satellite map…
+          </div>
+        )}
+        {editable && drawing && (
+          <div className="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-field">
+            Tap each corner of the field, then press <span className="font-semibold text-foreground">Finish</span>.
+            {vertexCount > 0 ? ` ${vertexCount} corner${vertexCount === 1 ? "" : "s"} placed.` : ""}
+          </div>
+        )}
+      </div>
+
+      {editable && (
+        <div className="flex flex-wrap items-center gap-2">
+          {drawing ? (
+            <Button type="button" size="sm" onClick={stopDrawing} disabled={vertexCount < 3}>
+              <Check className="mr-1.5 size-4" />
+              Finish boundary
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant="secondary" onClick={startDrawing}>
+              <Pencil className="mr-1.5 size-4" />
+              {vertexCount >= 3 ? "Redraw boundary" : "Draw boundary"}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={clearPolygon}
+            disabled={!vertexCount && !drawing}
+          >
+            <Trash2 className="mr-1.5 size-4" />
+            Clear
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={locateMe}>
+            <Crosshair className="mr-1.5 size-4" />
+            Use my location
+          </Button>
+          <div className="ml-auto flex min-w-[180px] items-center gap-2 text-xs text-muted-foreground">
+            <span>Fill</span>
+            <Slider value={[opacity]} min={0} max={80} step={5} onValueChange={([v]) => setOpacity(v)} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
