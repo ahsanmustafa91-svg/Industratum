@@ -112,9 +112,10 @@ export default function FieldMap({
       );
       return polygon;
     },
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [emit, ndvi],
   );
+
 
 
   useEffect(() => {
@@ -144,10 +145,13 @@ export default function FieldMap({
     return () => {
       clickListenerRef.current?.remove();
       clearVertexMarkers();
+      polylineRef.current?.setMap(null);
+      polylineRef.current = null;
       polygonRef.current?.setMap(null);
       polygonRef.current = null;
       mapRef.current = null;
     };
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -161,6 +165,8 @@ export default function FieldMap({
     clickListenerRef.current?.remove();
     clickListenerRef.current = null;
     clearVertexMarkers();
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setOptions({ editable: true });
     emit();
   }, [clearVertexMarkers, emit]);
@@ -170,10 +176,13 @@ export default function FieldMap({
     if (!map) return;
 
     clearVertexMarkers();
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
     changeRef.current?.(null);
     setVertexCount(0);
+
 
     const polygon = createPolygon([], false);
     if (!polygon) return;
