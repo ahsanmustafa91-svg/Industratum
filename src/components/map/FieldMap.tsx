@@ -42,6 +42,7 @@ export default function FieldMap({
   const polylineRef = useRef<google.maps.Polyline | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
+  const pathRef = useRef<google.maps.MVCArray<google.maps.LatLng> | null>(null);
   const drawingRef = useRef(false);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
