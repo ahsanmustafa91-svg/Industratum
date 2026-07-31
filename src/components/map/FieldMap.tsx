@@ -183,12 +183,13 @@ export default function FieldMap({
     changeRef.current?.(null);
     setVertexCount(0);
 
-
     const polygon = createPolygon([], false);
     if (!polygon) return;
 
+    map.setOptions({ draggableCursor: "crosshair" });
     drawingRef.current = true;
     setDrawing(true);
+
     clickListenerRef.current?.remove();
     clickListenerRef.current = google.maps.event.addListener(
       map,
@@ -219,12 +220,16 @@ export default function FieldMap({
     clickListenerRef.current = null;
     drawingRef.current = false;
     setDrawing(false);
+    mapRef.current?.setOptions({ draggableCursor: null });
     clearVertexMarkers();
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
     setVertexCount(0);
     changeRef.current?.(null);
   };
+
 
   const locateMe = () => {
     if (!navigator.geolocation || !mapRef.current) return;
