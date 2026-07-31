@@ -17,6 +17,7 @@ export type FieldMapProps = {
 };
 
 const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
+const DRAWING_COLOR = "#f4c542";
 
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
@@ -89,10 +90,12 @@ export default function FieldMap({
         map,
         editable: isEditable,
         draggable: false,
-        strokeColor: ndviColor(ndvi),
-        strokeWeight: 2,
-        fillColor: ndviColor(ndvi),
-        fillOpacity: opacity / 100,
+        strokeColor: isEditable ? ndviColor(ndvi) : DRAWING_COLOR,
+        strokeOpacity: 1,
+        strokeWeight: isEditable ? 2 : 3,
+        fillColor: isEditable ? ndviColor(ndvi) : DRAWING_COLOR,
+        // Keep an in-progress boundary highly visible over satellite imagery.
+        fillOpacity: isEditable ? opacity / 100 : 0.55,
         zIndex: 1,
       });
       polygonRef.current = polygon;
@@ -156,7 +159,9 @@ export default function FieldMap({
   }, [ready]);
 
   useEffect(() => {
-    polygonRef.current?.setOptions({ fillOpacity: opacity / 100 });
+    if (!drawingRef.current) {
+      polygonRef.current?.setOptions({ fillOpacity: opacity / 100 });
+    }
   }, [opacity]);
 
   const stopDrawing = useCallback(() => {
@@ -169,9 +174,15 @@ export default function FieldMap({
 
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
-    polygonRef.current?.setOptions({ editable: true });
+    polygonRef.current?.setOptions({
+      editable: true,
+      strokeColor: ndviColor(ndvi),
+      strokeWeight: 2,
+      fillColor: ndviColor(ndvi),
+      fillOpacity: opacity / 100,
+    });
     emit();
-  }, [clearVertexMarkers, emit]);
+  }, [clearVertexMarkers, emit, ndvi, opacity]);
 
   const startDrawing = useCallback(() => {
     const map = mapRef.current;
@@ -198,7 +209,11 @@ export default function FieldMap({
       "click",
       (event: google.maps.MapMouseEvent) => {
         if (!drawingRef.current || !event.latLng) return;
-        polygon.getPath().push(event.latLng);
+        const path = polygon.getPath();
+        path.push(event.latLng);
+        // Explicitly re-apply the path so Maps repaints the filled area as soon
+        // as the third corner is added, even on touch/mobile renderers.
+        polygon.setPath(path);
         const marker = new google.maps.Marker({
           position: event.latLng,
           map,
