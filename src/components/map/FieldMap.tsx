@@ -17,7 +17,7 @@ export type FieldMapProps = {
 };
 
 const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
-const DRAWING_COLOR = "#f4c542";
+const DRAWING_COLOR = "#ffe600";
 
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
@@ -42,6 +42,7 @@ export default function FieldMap({
   const polylineRef = useRef<google.maps.Polyline | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
+  const pathRef = useRef<google.maps.MVCArray<google.maps.LatLng> | null>(null);
   const drawingRef = useRef(false);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
@@ -53,7 +54,7 @@ export default function FieldMap({
 
   const emit = useCallback(() => {
     const polygon = polygonRef.current;
-    const path = polygon?.getPath();
+    const path = pathRef.current ?? polygon?.getPath();
     if (!polygon || !path) {
       setVertexCount(0);
       changeRef.current?.(null);
@@ -85,8 +86,8 @@ export default function FieldMap({
       const path = new google.maps.MVCArray<google.maps.LatLng>(
         ring.map((p) => new google.maps.LatLng(p.lat, p.lng)),
       );
+      pathRef.current = path;
       const polygon = new google.maps.Polygon({
-        paths: path,
         map,
         editable: isEditable,
         draggable: false,
@@ -98,6 +99,7 @@ export default function FieldMap({
         fillOpacity: isEditable ? opacity / 100 : 0.55,
         zIndex: 1,
       });
+      polygon.setPaths(new google.maps.MVCArray([path]));
       polygonRef.current = polygon;
       // A polygon with fewer than 3 points renders nothing, so mirror the same
       // path on a polyline to make each drawn edge visible immediately.
@@ -193,6 +195,7 @@ export default function FieldMap({
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
+    pathRef.current = null;
     changeRef.current?.(null);
     setVertexCount(0);
 
@@ -209,11 +212,17 @@ export default function FieldMap({
       "click",
       (event: google.maps.MapMouseEvent) => {
         if (!drawingRef.current || !event.latLng) return;
-        const path = polygon.getPath();
+        const path = pathRef.current ?? polygon.getPath();
+        if (!path) return;
         path.push(event.latLng);
         // Explicitly re-apply the path so Maps repaints the filled area as soon
         // as the third corner is added, even on touch/mobile renderers.
-        polygon.setPath(path);
+        polygon.setPaths(new google.maps.MVCArray([path]));
+        polygon.setOptions({
+          fillColor: DRAWING_COLOR,
+          fillOpacity: 0.55,
+          strokeColor: DRAWING_COLOR,
+        });
         const marker = new google.maps.Marker({
           position: event.latLng,
           map,
@@ -243,6 +252,7 @@ export default function FieldMap({
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
+    pathRef.current = null;
     setVertexCount(0);
     changeRef.current?.(null);
   };
