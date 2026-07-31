@@ -92,14 +92,27 @@ export default function FieldMap({
         strokeColor: ndviColor(ndvi),
         strokeWeight: 2,
         fillColor: ndviColor(ndvi),
-        fillOpacity: 0.35,
+        fillOpacity: opacity / 100,
+        zIndex: 1,
       });
       polygonRef.current = polygon;
+      // A polygon with fewer than 3 points renders nothing, so mirror the same
+      // path on a polyline to make each drawn edge visible immediately.
+      polylineRef.current?.setMap(null);
+      polylineRef.current = new google.maps.Polyline({
+        path,
+        map,
+        strokeColor: "#ffffff",
+        strokeOpacity: 0.95,
+        strokeWeight: 3,
+        zIndex: 2,
+      });
       ["insert_at", "remove_at", "set_at"].forEach((event) =>
         google.maps.event.addListener(path, event, emit),
       );
       return polygon;
     },
+
     [emit, ndvi],
   );
 
