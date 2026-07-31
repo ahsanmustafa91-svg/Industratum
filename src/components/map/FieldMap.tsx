@@ -76,8 +76,13 @@ export default function FieldMap({
     (ring: LatLng[], isEditable: boolean) => {
       const map = mapRef.current;
       if (!map) return null;
+      // Build an explicit path MVCArray: `paths: []` yields a polygon with no
+      // path at all, so getPath() would be undefined while drawing.
+      const path = new google.maps.MVCArray<google.maps.LatLng>(
+        ring.map((p) => new google.maps.LatLng(p.lat, p.lng)),
+      );
       const polygon = new google.maps.Polygon({
-        paths: ring,
+        paths: path,
         map,
         editable: isEditable,
         draggable: false,
@@ -87,7 +92,6 @@ export default function FieldMap({
         fillOpacity: 0.35,
       });
       polygonRef.current = polygon;
-      const path = polygon.getPath();
       ["insert_at", "remove_at", "set_at"].forEach((event) =>
         google.maps.event.addListener(path, event, emit),
       );
@@ -95,6 +99,7 @@ export default function FieldMap({
     },
     [emit, ndvi],
   );
+
 
   useEffect(() => {
     if (!ready || !containerRef.current || mapRef.current) return;
