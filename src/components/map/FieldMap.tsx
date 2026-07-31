@@ -162,9 +162,11 @@ export default function FieldMap({
   const stopDrawing = useCallback(() => {
     drawingRef.current = false;
     setDrawing(false);
+    mapRef.current?.setOptions({ draggableCursor: null });
     clickListenerRef.current?.remove();
     clickListenerRef.current = null;
     clearVertexMarkers();
+
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setOptions({ editable: true });
