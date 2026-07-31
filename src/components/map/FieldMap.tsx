@@ -54,7 +54,7 @@ export default function FieldMap({
 
   const emit = useCallback(() => {
     const polygon = polygonRef.current;
-    const path = polygon?.getPath();
+    const path = pathRef.current ?? polygon?.getPath();
     if (!polygon || !path) {
       setVertexCount(0);
       changeRef.current?.(null);
