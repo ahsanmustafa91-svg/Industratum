@@ -50,16 +50,17 @@ export default function FieldMap({
 
   const emit = useCallback(() => {
     const polygon = polygonRef.current;
-    if (!polygon) {
+    const path = polygon?.getPath();
+    if (!polygon || !path) {
       setVertexCount(0);
       changeRef.current?.(null);
       return;
     }
-    const ring: LatLng[] = polygon
-      .getPath()
+    const ring: LatLng[] = path
       .getArray()
       .map((point) => ({ lat: point.lat(), lng: point.lng() }));
     setVertexCount(ring.length);
+
     if (ring.length < 3) {
       changeRef.current?.(null);
       return;
