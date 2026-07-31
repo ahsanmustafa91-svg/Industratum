@@ -38,11 +38,13 @@ export default function FieldMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const polygonRef = useRef<google.maps.Polygon | null>(null);
+  const polylineRef = useRef<google.maps.Polyline | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
   const drawingRef = useRef(false);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+
 
   const [opacity, setOpacity] = useState(35);
   const [drawing, setDrawing] = useState(false);
