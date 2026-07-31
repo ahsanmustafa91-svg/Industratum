@@ -211,11 +211,17 @@ export default function FieldMap({
       "click",
       (event: google.maps.MapMouseEvent) => {
         if (!drawingRef.current || !event.latLng) return;
-        const path = polygon.getPath();
+        const path = pathRef.current ?? polygon.getPath();
+        if (!path) return;
         path.push(event.latLng);
         // Explicitly re-apply the path so Maps repaints the filled area as soon
         // as the third corner is added, even on touch/mobile renderers.
-        polygon.setPath(path);
+        polygon.setPaths(new google.maps.MVCArray([path]));
+        polygon.setOptions({
+          fillColor: DRAWING_COLOR,
+          fillOpacity: 0.55,
+          strokeColor: DRAWING_COLOR,
+        });
         const marker = new google.maps.Marker({
           position: event.latLng,
           map,
