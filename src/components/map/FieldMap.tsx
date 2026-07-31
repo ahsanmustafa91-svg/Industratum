@@ -86,8 +86,8 @@ export default function FieldMap({
       const path = new google.maps.MVCArray<google.maps.LatLng>(
         ring.map((p) => new google.maps.LatLng(p.lat, p.lng)),
       );
+      pathRef.current = path;
       const polygon = new google.maps.Polygon({
-        paths: path,
         map,
         editable: isEditable,
         draggable: false,
@@ -99,6 +99,7 @@ export default function FieldMap({
         fillOpacity: isEditable ? opacity / 100 : 0.55,
         zIndex: 1,
       });
+      polygon.setPaths(new google.maps.MVCArray([path]));
       polygonRef.current = polygon;
       // A polygon with fewer than 3 points renders nothing, so mirror the same
       // path on a polyline to make each drawn edge visible immediately.
