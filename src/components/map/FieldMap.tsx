@@ -17,7 +17,7 @@ export type FieldMapProps = {
 };
 
 const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
-const DRAWING_COLOR = "#f4c542";
+const DRAWING_COLOR = "#ffe600";
 
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
@@ -195,6 +195,7 @@ export default function FieldMap({
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
+    pathRef.current = null;
     changeRef.current?.(null);
     setVertexCount(0);
 
@@ -251,6 +252,7 @@ export default function FieldMap({
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
+    pathRef.current = null;
     setVertexCount(0);
     changeRef.current?.(null);
   };
