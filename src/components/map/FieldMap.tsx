@@ -38,11 +38,13 @@ export default function FieldMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const polygonRef = useRef<google.maps.Polygon | null>(null);
+  const polylineRef = useRef<google.maps.Polyline | null>(null);
   const markersRef = useRef<google.maps.Marker[]>([]);
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
   const drawingRef = useRef(false);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+
 
   const [opacity, setOpacity] = useState(35);
   const [drawing, setDrawing] = useState(false);
@@ -90,16 +92,30 @@ export default function FieldMap({
         strokeColor: ndviColor(ndvi),
         strokeWeight: 2,
         fillColor: ndviColor(ndvi),
-        fillOpacity: 0.35,
+        fillOpacity: opacity / 100,
+        zIndex: 1,
       });
       polygonRef.current = polygon;
+      // A polygon with fewer than 3 points renders nothing, so mirror the same
+      // path on a polyline to make each drawn edge visible immediately.
+      polylineRef.current?.setMap(null);
+      polylineRef.current = new google.maps.Polyline({
+        path,
+        map,
+        strokeColor: "#ffffff",
+        strokeOpacity: 0.95,
+        strokeWeight: 3,
+        zIndex: 2,
+      });
       ["insert_at", "remove_at", "set_at"].forEach((event) =>
         google.maps.event.addListener(path, event, emit),
       );
       return polygon;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [emit, ndvi],
   );
+
 
 
   useEffect(() => {
@@ -129,10 +145,13 @@ export default function FieldMap({
     return () => {
       clickListenerRef.current?.remove();
       clearVertexMarkers();
+      polylineRef.current?.setMap(null);
+      polylineRef.current = null;
       polygonRef.current?.setMap(null);
       polygonRef.current = null;
       mapRef.current = null;
     };
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -143,9 +162,13 @@ export default function FieldMap({
   const stopDrawing = useCallback(() => {
     drawingRef.current = false;
     setDrawing(false);
+    mapRef.current?.setOptions({ draggableCursor: null });
     clickListenerRef.current?.remove();
     clickListenerRef.current = null;
     clearVertexMarkers();
+
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setOptions({ editable: true });
     emit();
   }, [clearVertexMarkers, emit]);
@@ -155,6 +178,8 @@ export default function FieldMap({
     if (!map) return;
 
     clearVertexMarkers();
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
     changeRef.current?.(null);
@@ -163,8 +188,10 @@ export default function FieldMap({
     const polygon = createPolygon([], false);
     if (!polygon) return;
 
+    map.setOptions({ draggableCursor: "crosshair" });
     drawingRef.current = true;
     setDrawing(true);
+
     clickListenerRef.current?.remove();
     clickListenerRef.current = google.maps.event.addListener(
       map,
@@ -195,12 +222,16 @@ export default function FieldMap({
     clickListenerRef.current = null;
     drawingRef.current = false;
     setDrawing(false);
+    mapRef.current?.setOptions({ draggableCursor: null });
     clearVertexMarkers();
+    polylineRef.current?.setMap(null);
+    polylineRef.current = null;
     polygonRef.current?.setMap(null);
     polygonRef.current = null;
     setVertexCount(0);
     changeRef.current?.(null);
   };
+
 
   const locateMe = () => {
     if (!navigator.geolocation || !mapRef.current) return;
