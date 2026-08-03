@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_authenticated/recommendations'
+import { Route as ApiVoiceRouteImport } from './routes/api/voice'
 import { Route as AuthenticatedFieldsIndexRouteImport } from './routes/_authenticated/fields/index'
 import { Route as AuthenticatedFieldsFieldIdRouteImport } from './routes/_authenticated/fields/$fieldId'
 import { Route as AuthenticatedFieldsNewRouteImport } from './routes/_authenticated/fields/new'
@@ -50,6 +51,11 @@ const AuthenticatedRecommendationsRoute =
     path: '/recommendations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiVoiceRoute = ApiVoiceRouteImport.update({
+  id: '/api/voice',
+  path: '/api/voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedFieldsIndexRoute =
   AuthenticatedFieldsIndexRouteImport.update({
     id: '/fields/',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/voice': typeof ApiVoiceRoute
   '/_authenticated/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/_authenticated/fields/new': typeof AuthenticatedFieldsNewRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -117,6 +126,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/dashboard'
     | '/recommendations'
+    | '/api/voice'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/dashboard'
     | '/recommendations'
+    | '/api/voice'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analytics'
     | '/_authenticated/dashboard'
     | '/_authenticated/recommendations'
+    | '/api/voice'
     | '/_authenticated/fields/$fieldId'
     | '/_authenticated/fields/new'
     | '/_authenticated/settings/profile'
@@ -150,6 +162,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiVoiceRoute: typeof ApiVoiceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/recommendations'
       preLoaderRoute: typeof AuthenticatedRecommendationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/voice': {
+      id: '/api/voice'
+      path: '/api/voice'
+      fullPath: '/api/voice'
+      preLoaderRoute: typeof ApiVoiceRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/fields/': {
       id: '/_authenticated/fields/'
@@ -254,17 +274,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiVoiceRoute: ApiVoiceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
