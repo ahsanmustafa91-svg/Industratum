@@ -18,10 +18,12 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/fields", label: "Fields", icon: Sprout },
+  { to: "/assistant", label: "Voice assistant", icon: Mic },
   { to: "/analytics", label: "Analytics", icon: LineChart },
   { to: "/recommendations", label: "Recommendations", icon: Brain },
   { to: "/settings/profile", label: "Settings", icon: Settings },
 ] as const;
+
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
