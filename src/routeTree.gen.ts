@@ -16,6 +16,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_authenticated/recommendations'
+import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
 import { Route as AuthenticatedFieldsIndexRouteImport } from './routes/_authenticated/fields/index'
 import { Route as AuthenticatedFieldsFieldIdRouteImport } from './routes/_authenticated/fields/$fieldId'
@@ -57,6 +58,11 @@ const AuthenticatedRecommendationsRoute =
     path: '/recommendations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiSpeakRoute = ApiSpeakRouteImport.update({
+  id: '/api/speak',
+  path: '/api/speak',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoiceRoute = ApiVoiceRouteImport.update({
   id: '/api/voice',
   path: '/api/voice',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/assistant': typeof AuthenticatedAssistantRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/assistant': typeof AuthenticatedAssistantRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/recommendations': typeof AuthenticatedRecommendationsRoute
+  '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
   '/_authenticated/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/_authenticated/fields/new': typeof AuthenticatedFieldsNewRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/dashboard'
     | '/recommendations'
+    | '/api/speak'
     | '/api/voice'
     | '/fields/$fieldId'
     | '/fields/new'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/dashboard'
     | '/recommendations'
+    | '/api/speak'
     | '/api/voice'
     | '/fields/$fieldId'
     | '/fields/new'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assistant'
     | '/_authenticated/dashboard'
     | '/_authenticated/recommendations'
+    | '/api/speak'
     | '/api/voice'
     | '/_authenticated/fields/$fieldId'
     | '/_authenticated/fields/new'
@@ -174,6 +186,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiSpeakRoute: typeof ApiSpeakRoute
   ApiVoiceRoute: typeof ApiVoiceRoute
 }
 
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/recommendations'
       preLoaderRoute: typeof AuthenticatedRecommendationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/speak': {
+      id: '/api/speak'
+      path: '/api/speak'
+      fullPath: '/api/speak'
+      preLoaderRoute: typeof ApiSpeakRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/voice': {
       id: '/api/voice'
@@ -295,8 +315,19 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiSpeakRoute: ApiSpeakRoute,
   ApiVoiceRoute: ApiVoiceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
