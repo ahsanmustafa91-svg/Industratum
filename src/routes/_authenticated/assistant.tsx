@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/assistant")({
       {
         name: "description",
         content:
-          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer in the same language.",
+          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer spoken back in the same language.",
       },
       { property: "og:title", content: "Voice assistant — TerraSense" },
       {
@@ -33,30 +33,15 @@ export const Route = createFileRoute("/_authenticated/assistant")({
 
 type Turn = { role: "user" | "assistant"; content: string };
 
-const SPEECH_LANGS = [
-  { test: /[ھڻڊٺڏڄݪ]/, lang: "sd-IN" },
-  { test: /[ٻڳݙ]/, lang: "ur-PK" },
-  { test: /[\u0600-\u06FF]/, lang: "ur-PK" },
-];
+const isRtl = (text: string) => /[\u0600-\u06FF\u0750-\u077F]/.test(text);
 
-function speechLangFor(text: string) {
-  for (const entry of SPEECH_LANGS) if (entry.test.test(text)) return entry.lang;
-  return "en-US";
-}
-
-function speak(text: string, enabled: boolean) {
-  if (!enabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const wanted = speechLangFor(text);
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = wanted;
-  utterance.rate = 0.95;
-  const voices = window.speechSynthesis.getVoices();
-  const match =
-    voices.find((voice) => voice.lang.replace("_", "-") === wanted) ??
-    voices.find((voice) => voice.lang.toLowerCase().startsWith(wanted.slice(0, 2)));
-  if (match) utterance.voice = match;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
+/** Splits an answer into readable lines and strips markdown noise. */
+function formatAnswer(text: string) {
+  return text
+    .replace(/[*#_`>]/g, "")
+    .split(/\n+|(?<=[۔؟!?])\s+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 function AssistantPage() {
@@ -64,24 +49,66 @@ function AssistantPage() {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const [loadingVoice, setLoadingVoice] = useState(false);
   const [typed, setTyped] = useState("");
   const recorderRef = useRef<VoiceRecorder | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
-    return () => {
+  useEffect(
+    () => () => {
       recorderRef.current?.cancel();
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    };
-  }, []);
+      audioRef.current?.pause();
+    },
+    [],
+  );
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [turns, busy]);
 
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    setSpeakingIndex(null);
+  };
+
+  const speak = async (text: string, index: number) => {
+    stopAudio();
+    if (!text.trim()) return;
+    setLoadingVoice(true);
+    try {
+      const response = await fetch("/api/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) {
+        const detail = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(detail.error ?? `Voice reply failed (${response.status})`);
+      }
+      const blob = await response.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      audioRef.current = audio;
+      audio.onended = () => setSpeakingIndex(null);
+      audio.onerror = () => setSpeakingIndex(null);
+      setSpeakingIndex(index);
+      await audio.play();
+    } catch (error) {
+      setSpeakingIndex(null);
+      toast.error(error instanceof Error ? error.message : "Could not play the voice reply");
+    } finally {
+      setLoadingVoice(false);
+    }
+  };
+
   const send = async (payload: { audio?: Blob; text?: string }) => {
     setBusy(true);
+    stopAudio();
     const history = turns.slice(-6);
     if (payload.text) setTurns((prev) => [...prev, { role: "user", content: payload.text as string }]);
     try {
@@ -94,12 +121,17 @@ function AssistantPage() {
       const json = (await response.json()) as { transcript?: string; answer?: string; error?: string };
       if (!response.ok || json.error) throw new Error(json.error ?? `Request failed (${response.status})`);
 
-      setTurns((prev) => [
-        ...prev,
-        ...(payload.text ? [] : [{ role: "user" as const, content: json.transcript ?? "" }]),
-        { role: "assistant" as const, content: json.answer ?? "" },
-      ]);
-      speak(json.answer ?? "", voiceOn);
+      let answerIndex = 0;
+      setTurns((prev) => {
+        const next = [
+          ...prev,
+          ...(payload.text ? [] : [{ role: "user" as const, content: json.transcript ?? "" }]),
+          { role: "assistant" as const, content: json.answer ?? "" },
+        ];
+        answerIndex = next.length - 1;
+        return next;
+      });
+      if (voiceOn) void speak(json.answer ?? "", answerIndex);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong");
     } finally {
@@ -122,7 +154,7 @@ function AssistantPage() {
       return;
     }
     try {
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopAudio();
       recorderRef.current = await startRecording();
       setRecording(true);
     } catch {
@@ -135,7 +167,17 @@ function AssistantPage() {
       title="Voice assistant"
       description="سنڌي • سرائيڪي • اردو • پنجابي • English"
       actions={
-        <Button variant="ghost" size="icon" aria-label="Toggle spoken replies" onClick={() => setVoiceOn((on) => !on)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Toggle spoken replies"
+          onClick={() => {
+            setVoiceOn((on) => {
+              if (on) stopAudio();
+              return !on;
+            });
+          }}
+        >
           {voiceOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
         </Button>
       }
@@ -150,8 +192,8 @@ function AssistantPage() {
                 </Badge>
               ))}
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">
-              مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ملندو.
+            <p className="mt-3 text-sm text-muted-foreground" dir="rtl">
+              مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو.
             </p>
           </CardContent>
         </Card>
@@ -162,19 +204,56 @@ function AssistantPage() {
               Tap the microphone and ask about your crop, fertilizer, water or pests.
             </p>
           )}
-          {turns.map((turn, index) => (
-            <div
-              key={`${index}-${turn.role}`}
-              className={cn(
-                "w-fit max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed",
-                turn.role === "user"
-                  ? "ml-auto bg-primary text-primary-foreground"
-                  : "bg-secondary text-secondary-foreground",
-              )}
-            >
-              {turn.content}
-            </div>
-          ))}
+          {turns.map((turn, index) => {
+            const rtl = isRtl(turn.content);
+            if (turn.role === "user") {
+              return (
+                <div
+                  key={`${index}-user`}
+                  dir={rtl ? "rtl" : "ltr"}
+                  className={cn(
+                    "ml-auto w-fit max-w-[88%] rounded-2xl bg-primary px-4 py-3 text-primary-foreground",
+                    rtl ? "text-right text-[1.05rem] leading-9" : "text-[0.95rem] leading-7",
+                  )}
+                >
+                  {turn.content}
+                </div>
+              );
+            }
+            const lines = formatAnswer(turn.content);
+            const active = speakingIndex === index;
+            return (
+              <div key={`${index}-assistant`} className="max-w-[92%] space-y-2">
+                <div
+                  dir={rtl ? "rtl" : "ltr"}
+                  className={cn(
+                    "space-y-2 rounded-2xl bg-secondary px-4 py-3 text-secondary-foreground",
+                    rtl ? "text-right text-[1.1rem] leading-[2.2rem] tracking-normal" : "text-[0.98rem] leading-7",
+                  )}
+                >
+                  {lines.map((line, lineIndex) => (
+                    <p key={lineIndex}>{line}</p>
+                  ))}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+                  onClick={() => (active ? stopAudio() : speak(turn.content, index))}
+                  disabled={loadingVoice && !active}
+                >
+                  {loadingVoice && !active ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : active ? (
+                    <Square className="size-3.5" />
+                  ) : (
+                    <Volume2 className="size-3.5" />
+                  )}
+                  {active ? "Stop" : "Listen"}
+                </Button>
+              </div>
+            );
+          })}
           {busy && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" /> Listening and thinking…
