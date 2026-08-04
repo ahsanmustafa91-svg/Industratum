@@ -24,7 +24,9 @@ export default defineConfig({
         manifest: false,
         workbox: {
           globPatterns: ["**/*.{js,css,html,ico,png,jpg,jpeg,svg,webp,woff2}"],
-          navigateFallback: "/",
+          // Pages are server-rendered, so there is no build-time "/" HTML file to
+          // precache. Fall back to a static page that is guaranteed to be cached.
+          navigateFallback: "/offline.html",
           navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
@@ -37,6 +39,7 @@ export default defineConfig({
               options: {
                 cacheName: "html-navigations",
                 networkTimeoutSeconds: 5,
+                cacheableResponse: { statuses: [200] },
                 expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 7 },
               },
             },
