@@ -134,7 +134,9 @@ export function DashboardShell({
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
 
+        <OfflineBanner />
         <main className={cn("flex-1 px-4 py-5 sm:px-6 sm:py-7")}>{children}</main>
+
       </div>
     </div>
   );
