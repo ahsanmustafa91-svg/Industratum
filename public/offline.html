@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline — TerraSense</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1f7a3f" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #0f1a12;
+        color: #eaf3ec;
+        font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      .card { max-width: 26rem; }
+      h1 { font-size: 1.35rem; margin: 0 0 0.5rem; }
+      p { color: #a9bfae; line-height: 1.6; margin: 0 0 1.25rem; font-size: 0.95rem; }
+      a, button {
+        display: inline-block;
+        border: 0;
+        border-radius: 10px;
+        padding: 0.7rem 1.1rem;
+        background: #1f7a3f;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .ghost { background: transparent; border: 1px solid #2c4633; color: #eaf3ec; margin-left: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>You're offline</h1>
+      <p>
+        This page hasn't been saved on your device yet. Pages you opened while you had signal —
+        your dashboard, fields, weather and saved advice — still work offline.
+      </p>
+      <button onclick="location.reload()">Try again</button>
+      <a class="ghost" href="/dashboard">Open dashboard</a>
+    </div>
+  </body>
+</html>
