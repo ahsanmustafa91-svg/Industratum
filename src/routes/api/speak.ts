@@ -46,6 +46,15 @@ export const Route = createFileRoute("/api/speak")({
         if (!response.ok) {
           const detail = await response.text().catch(() => "");
           console.error(`[speak] tts failed [${response.status}]: ${detail}`);
+          if (response.status === 402 || response.status === 403) {
+            return Response.json(
+              {
+                error:
+                  "AI credits are exhausted. The app owner must add credits in Lovable before spoken replies can work again.",
+              },
+              { status: response.status },
+            );
+          }
           return Response.json(
             { error: `Voice reply unavailable (${response.status}).` },
             { status: response.status },
