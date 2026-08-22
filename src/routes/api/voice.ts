@@ -80,6 +80,15 @@ export const Route = createFileRoute("/api/voice")({
           if (!sttResponse.ok) {
             const body = await sttResponse.text().catch(() => "");
             console.error(`[voice] transcription failed [${sttResponse.status}]: ${body}`);
+            if (sttResponse.status === 402 || sttResponse.status === 403) {
+              return Response.json(
+                {
+                  error:
+                    "AI credits are exhausted. The app owner must add credits in Lovable before the voice assistant can work again.",
+                },
+                { status: sttResponse.status },
+              );
+            }
             return Response.json(
               { error: `Could not understand the recording (${sttResponse.status}). Please try again.` },
               { status: sttResponse.status },
@@ -95,16 +104,32 @@ export const Route = createFileRoute("/api/voice")({
         }
 
         const gateway = createLovableAiGatewayProvider(key);
-        const { text } = await generateText({
-          model: gateway("google/gemini-3.6-flash"),
-          system: ASSISTANT_SYSTEM,
-          messages: [
-            ...history.map((turn) => ({ role: turn.role, content: turn.content })),
-            { role: "user" as const, content: transcript },
-          ],
-        });
+        let answer: string;
+        try {
+          const { text } = await generateText({
+            model: gateway("google/gemini-3.6-flash"),
+            system: ASSISTANT_SYSTEM,
+            messages: [
+              ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+              { role: "user" as const, content: transcript },
+            ],
+          });
+          answer = text.trim();
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          console.error(`[voice] answer generation failed: ${detail}`);
+          const blocked = /\b(402|403)\b|payment|credits/i.test(detail);
+          return Response.json(
+            {
+              error: blocked
+                ? "AI credits are exhausted. The app owner must add credits in Lovable before the voice assistant can work again."
+                : "Could not generate an answer right now. Please try again.",
+            },
+            { status: blocked ? 402 : 500 },
+          );
+        }
 
-        return Response.json({ transcript, answer: text.trim() });
+        return Response.json({ transcript, answer });
       },
     },
   },
