@@ -44,10 +44,17 @@ type Mode = "free" | "cloud";
 
 const LANGUAGES = [
   { code: "ur-PK", label: "اردو" },
-  { code: "sd-PK", label: "سنڌي" },
+  { code: "ur-PK", label: "سنڌي" },
   { code: "pa-PK", label: "پنجابی" },
   { code: "en-US", label: "English" },
 ];
+
+const DISPLAY_LANG_BY_LABEL: Record<string, string> = {
+  سنڌي: "sd-PK",
+  اردو: "ur-PK",
+  پنجابی: "pa-PK",
+  English: "en-US",
+};
 
 const isRtl = (text: string) => /[\u0600-\u06FF\u0750-\u077F]/.test(text);
 
@@ -63,6 +70,7 @@ function formatAnswer(text: string) {
 function AssistantPage() {
   const [mode, setMode] = useState<Mode>("free");
   const [lang, setLang] = useState("ur-PK");
+  const [displayLang, setDisplayLang] = useState("ur-PK");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [recording, setRecording] = useState(false);
   const [partial, setPartial] = useState("");
@@ -106,7 +114,7 @@ function AssistantPage() {
     if (!text.trim()) return;
     if (mode === "free") {
       setSpeakingIndex(index);
-      speakOnDevice(text, isRtl(text) ? lang : "en-US", () => setSpeakingIndex(null));
+      speakOnDevice(text, isRtl(text) ? displayLang : "en-US", () => setSpeakingIndex(null));
       return;
     }
     setLoadingVoice(true);
@@ -298,11 +306,14 @@ function AssistantPage() {
               <div className="flex flex-wrap gap-2">
                 {LANGUAGES.map((item) => (
                   <Button
-                    key={item.code}
+                    key={item.label}
                     size="sm"
-                    variant={lang === item.code ? "secondary" : "ghost"}
-                    className={cn("h-8 px-3 text-sm", lang === item.code && "ring-1 ring-primary")}
-                    onClick={() => setLang(item.code)}
+                    variant={displayLang === DISPLAY_LANG_BY_LABEL[item.label] ? "secondary" : "ghost"}
+                    className={cn("h-8 px-3 text-sm", displayLang === DISPLAY_LANG_BY_LABEL[item.label] && "ring-1 ring-primary")}
+                    onClick={() => {
+                      setLang(item.code);
+                      setDisplayLang(DISPLAY_LANG_BY_LABEL[item.label] ?? item.code);
+                    }}
                   >
                     {item.label}
                   </Button>
