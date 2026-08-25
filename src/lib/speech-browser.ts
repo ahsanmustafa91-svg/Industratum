@@ -16,6 +16,8 @@ export const speechSynthesisSupported = () =>
 
 export type ListenHandle = { stop: () => void; abort: () => void };
 
+const normalizeTranscript = (text: string) => text.replace(/\s+/g, " ").trim();
+
 /** Starts free on-device dictation. Calls onResult with the recognized text. */
 export function listenOnce(
   lang: string,
@@ -33,33 +35,71 @@ export function listenOnce(
   }
   const recognition = new Ctor();
   recognition.lang = lang;
-  recognition.continuous = false;
+  recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 3;
+  recognition.maxAlternatives = 5;
 
   let finalText = "";
+  let bestText = "";
+  let gotSpeech = false;
+  let aborted = false;
+  let silenceTimer: number | null = null;
+
+  const clearSilenceTimer = () => {
+    if (silenceTimer !== null) window.clearTimeout(silenceTimer);
+    silenceTimer = null;
+  };
+
+  const stopAfterSilence = () => {
+    clearSilenceTimer();
+    silenceTimer = window.setTimeout(() => {
+      try {
+        recognition.stop();
+      } catch {
+        /* already stopped */
+      }
+    }, 1800);
+  };
+
   recognition.onresult = (event: any) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+    gotSpeech = true;
+    const allParts: string[] = [];
+    const finalParts: string[] = [];
+    for (let i = 0; i < event.results.length; i += 1) {
       const result = event.results[i];
-      if (result.isFinal) finalText += result[0].transcript;
-      else interim += result[0].transcript;
+      const transcript = typeof result?.[0]?.transcript === "string" ? result[0].transcript : "";
+      if (!transcript) continue;
+      allParts.push(transcript);
+      if (result.isFinal) finalParts.push(transcript);
     }
-    if (interim) handlers.onPartial?.(interim);
+    const currentText = normalizeTranscript(allParts.join(" "));
+    const currentFinal = normalizeTranscript(finalParts.join(" "));
+    if (currentText) {
+      bestText = currentText;
+      handlers.onPartial?.(currentText);
+    }
+    if (currentFinal) finalText = currentFinal;
+    stopAfterSilence();
   };
   recognition.onerror = (event: any) => {
     const code = event?.error as string | undefined;
+    if (code === "aborted") return;
+    if (code === "no-speech" && gotSpeech) return;
     handlers.onError(
       code === "not-allowed" || code === "service-not-allowed"
         ? "Microphone access is needed to ask by voice."
         : code === "no-speech"
           ? "I did not hear anything — please try again."
+          : code === "language-not-supported"
+            ? "This phone does not support that listening language. Try Urdu mode."
           : "Listening failed on this device. Please type your question.",
     );
   };
   recognition.onend = () => {
+    clearSilenceTimer();
     handlers.onEnd?.();
-    const text = finalText.trim();
+    if (aborted) return;
+    const text = normalizeTranscript(finalText || bestText);
     if (text) handlers.onResult(text);
   };
 
@@ -78,6 +118,8 @@ export function listenOnce(
       }
     },
     abort: () => {
+      aborted = true;
+      clearSilenceTimer();
       try {
         recognition.abort();
       } catch {
