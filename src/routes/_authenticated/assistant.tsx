@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, Send, Square, Volume2, VolumeX } from "lucide-react";
+import { Loader2, Mic, Send, Square, Volume2, VolumeX, WifiOff, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { startRecording, type VoiceRecorder } from "@/lib/audio-wav";
+import { answerOffline } from "@/lib/offline-brain";
+import {
+  listenOnce,
+  speakOnDevice,
+  speechRecognitionSupported,
+  stopOnDeviceSpeech,
+  type ListenHandle,
+} from "@/lib/speech-browser";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/assistant")({
@@ -17,12 +25,12 @@ export const Route = createFileRoute("/_authenticated/assistant")({
       {
         name: "description",
         content:
-          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer spoken back in the same language.",
+          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer spoken back in the same language — free and offline.",
       },
       { property: "og:title", content: "Voice assistant — TerraSense" },
       {
         property: "og:description",
-        content: "Voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
+        content: "Free offline voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -32,6 +40,14 @@ export const Route = createFileRoute("/_authenticated/assistant")({
 });
 
 type Turn = { role: "user" | "assistant"; content: string };
+type Mode = "free" | "cloud";
+
+const LANGUAGES = [
+  { code: "ur-PK", label: "اردو" },
+  { code: "sd-PK", label: "سنڌي" },
+  { code: "pa-PK", label: "پنجابی" },
+  { code: "en-US", label: "English" },
+];
 
 const isRtl = (text: string) => /[\u0600-\u06FF\u0750-\u077F]/.test(text);
 
@@ -45,28 +61,34 @@ function formatAnswer(text: string) {
 }
 
 function AssistantPage() {
+  const [mode, setMode] = useState<Mode>("free");
+  const [lang, setLang] = useState("ur-PK");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [recording, setRecording] = useState(false);
+  const [partial, setPartial] = useState("");
   const [busy, setBusy] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [loadingVoice, setLoadingVoice] = useState(false);
   const [typed, setTyped] = useState("");
   const recorderRef = useRef<VoiceRecorder | null>(null);
+  const listenRef = useRef<ListenHandle | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(
     () => () => {
       recorderRef.current?.cancel();
+      listenRef.current?.abort();
       audioRef.current?.pause();
+      stopOnDeviceSpeech();
     },
     [],
   );
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [turns, busy]);
+  }, [turns, busy, partial]);
 
   const stopAudio = () => {
     if (audioRef.current) {
@@ -74,12 +96,19 @@ function AssistantPage() {
       audioRef.current.src = "";
       audioRef.current = null;
     }
+    stopOnDeviceSpeech();
     setSpeakingIndex(null);
   };
 
+  /** Free mode speaks with the device voice; cloud mode uses the paid TTS route. */
   const speak = async (text: string, index: number) => {
     stopAudio();
     if (!text.trim()) return;
+    if (mode === "free") {
+      setSpeakingIndex(index);
+      speakOnDevice(text, isRtl(text) ? lang : "en-US", () => setSpeakingIndex(null));
+      return;
+    }
     setLoadingVoice(true);
     try {
       const response = await fetch("/api/speak", {
@@ -104,6 +133,23 @@ function AssistantPage() {
     } finally {
       setLoadingVoice(false);
     }
+  };
+
+  /** Free path: answer locally from the built-in agronomy brain. */
+  const answerFree = (question: string) => {
+    stopAudio();
+    const { answer } = answerOffline(question);
+    let answerIndex = 0;
+    setTurns((prev) => {
+      const next = [
+        ...prev,
+        { role: "user" as const, content: question },
+        { role: "assistant" as const, content: answer },
+      ];
+      answerIndex = next.length - 1;
+      return next;
+    });
+    if (voiceOn) void speak(answer, answerIndex);
   };
 
   const send = async (payload: { audio?: Blob; text?: string }) => {
@@ -140,6 +186,39 @@ function AssistantPage() {
   };
 
   const toggleRecording = async () => {
+    if (mode === "free") {
+      if (recording) {
+        listenRef.current?.stop();
+        listenRef.current = null;
+        setRecording(false);
+        return;
+      }
+      if (!speechRecognitionSupported()) {
+        toast.error("This device cannot listen offline — please type your question.");
+        return;
+      }
+      stopAudio();
+      setPartial("");
+      setRecording(true);
+      listenRef.current = listenOnce(lang, {
+        onPartial: setPartial,
+        onResult: (text) => {
+          setPartial("");
+          answerFree(text);
+        },
+        onError: (message) => {
+          setPartial("");
+          setRecording(false);
+          toast.error(message);
+        },
+        onEnd: () => {
+          setRecording(false);
+          listenRef.current = null;
+        },
+      });
+      return;
+    }
+
     if (recording) {
       const recorder = recorderRef.current;
       recorderRef.current = null;
@@ -160,6 +239,17 @@ function AssistantPage() {
     } catch {
       toast.error("Microphone access is needed to ask by voice.");
     }
+  };
+
+  const switchMode = (next: Mode) => {
+    listenRef.current?.abort();
+    listenRef.current = null;
+    recorderRef.current?.cancel();
+    recorderRef.current = null;
+    setRecording(false);
+    setPartial("");
+    stopAudio();
+    setMode(next);
   };
 
   return (
@@ -184,16 +274,56 @@ function AssistantPage() {
     >
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <Card className="surface-card border-0">
-          <CardContent className="p-4">
+          <CardContent className="space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
-              {["سنڌي", "سرائیکی", "اردو", "پنجابی", "English"].map((label) => (
-                <Badge key={label} variant="secondary">
-                  {label}
-                </Badge>
-              ))}
+              <Button
+                size="sm"
+                variant={mode === "free" ? "default" : "secondary"}
+                className="gap-1.5"
+                onClick={() => switchMode("free")}
+              >
+                <WifiOff className="size-3.5" /> Free · offline
+              </Button>
+              <Button
+                size="sm"
+                variant={mode === "cloud" ? "default" : "secondary"}
+                className="gap-1.5"
+                onClick={() => switchMode("cloud")}
+              >
+                <Sparkles className="size-3.5" /> Smarter (uses AI credits)
+              </Button>
             </div>
-            <p className="mt-3 text-sm text-muted-foreground" dir="rtl">
-              مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو.
+
+            {mode === "free" && (
+              <div className="flex flex-wrap gap-2">
+                {LANGUAGES.map((item) => (
+                  <Button
+                    key={item.code}
+                    size="sm"
+                    variant={lang === item.code ? "secondary" : "ghost"}
+                    className={cn("h-8 px-3 text-sm", lang === item.code && "ring-1 ring-primary")}
+                    onClick={() => setLang(item.code)}
+                  >
+                    {item.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {mode === "cloud" && (
+              <div className="flex flex-wrap gap-2">
+                {["سنڌي", "سرائیکی", "اردو", "پنجابی", "English"].map((label) => (
+                  <Badge key={label} variant="secondary">
+                    {label}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            <p className="text-sm text-muted-foreground" dir="rtl">
+              {mode === "free"
+                ? "مفت موڊ: بغير انٽرنيٽ ۽ بغير ڪريڊٽ ڪم ڪري ٿو. مائيڪ تي ٽيپ ڪريو ۽ سوال پڇو."
+                : "مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو."}
             </p>
           </CardContent>
         </Card>
@@ -254,6 +384,11 @@ function AssistantPage() {
               </div>
             );
           })}
+          {partial && (
+            <div className="ml-auto w-fit max-w-[88%] rounded-2xl bg-primary/60 px-4 py-3 text-primary-foreground" dir="rtl">
+              {partial}
+            </div>
+          )}
           {busy && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="size-4 animate-spin" /> Listening and thinking…
@@ -272,7 +407,7 @@ function AssistantPage() {
             {recording ? <Square className="size-7" /> : <Mic className="size-8" />}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {recording ? "Recording… tap to send" : "Tap to speak"}
+            {recording ? "Listening… tap to stop" : mode === "free" ? "Tap to speak — free, no internet" : "Tap to speak"}
           </p>
 
           <form
@@ -282,7 +417,8 @@ function AssistantPage() {
               const value = typed.trim();
               if (!value || busy) return;
               setTyped("");
-              void send({ text: value });
+              if (mode === "free") answerFree(value);
+              else void send({ text: value });
             }}
           >
             <Input
