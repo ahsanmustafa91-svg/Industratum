@@ -21,13 +21,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/assistant")({
   head: () => ({
     meta: [
-      { title: "Voice assistant — TerraSense" },
+      { title: "Kisan Dost — free voice adviser" },
       {
         name: "description",
         content:
-          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer spoken back in the same language — free and offline.",
+          "Kisan Dost answers farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and speaks the reply back — free, offline, no credits needed.",
       },
-      { property: "og:title", content: "Voice assistant — TerraSense" },
+      { property: "og:title", content: "Kisan Dost — free voice adviser" },
       {
         property: "og:description",
         content: "Free offline voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/assistant")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+
   component: AssistantPage,
 });
 
