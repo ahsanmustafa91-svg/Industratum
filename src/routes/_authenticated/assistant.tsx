@@ -263,8 +263,9 @@ function AssistantPage() {
 
   return (
     <DashboardShell
-      title="Voice assistant"
-      description="سنڌي • سرائيڪي • اردو • پنجابي • English"
+      title="Kisan Dost"
+      description="مفت مشورہ • سنڌي • سرائيڪي • اردو • پنجابي • English"
+
       actions={
         <Button
           variant="ghost"
