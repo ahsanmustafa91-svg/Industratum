@@ -1,8 +1,10 @@
-// Free, fully offline agronomy brain. Matches the farmer's question against
-// built-in crop knowledge and answers in simple spoken Urdu (or English).
+// Kisan Dost — a free, fully offline agronomy brain.
+// Matches a farmer's question against built-in knowledge and answers like a
+// friendly village agriculture officer, in Urdu/Sindhi script or English.
 // No network, no AI credits — works in the field with zero connectivity.
 
 type Topic = {
+  id: string;
   keys: string[];
   ur: string;
   en: string;
@@ -10,112 +12,179 @@ type Topic = {
 
 const TOPICS: Topic[] = [
   {
-    keys: ["گندم", "ڪڻڪ", "wheat", "kanak"],
-    ur: "گندم کے لیے اہم مشورے۔ پہلا پانی تقریباً 20 سے 25 دن بعد لگائیں، یہ جڑوں کے لیے سب سے اہم ہے۔ یوریا پہلے پانی کے وقت آدھی اور دوسرے پانی کے وقت آدھی ڈالیں۔ اگر پتے پیلے ہوں تو زنگ کی بیماری چیک کریں اور مخصوص سپرے کرائیں۔ کٹائی اس وقت کریں جب دانہ سخت ہو جائے۔",
-    en: "For wheat: give the first irrigation about 20 to 25 days after sowing — it is the most important one. Split urea into two doses, half at first watering and half at second. If leaves turn yellow with brown spots, check for rust and spray a recommended fungicide. Harvest when the grain is hard.",
+    id: "wheat",
+    keys: ["گندم", "ڪڻڪ", "کنک", "wheat", "kanak", "gandum"],
+    ur: "گندم کے لیے یاد رکھیں۔ پہلا پانی بوائی کے 20 سے 25 دن بعد لگائیں، یہ سب سے اہم پانی ہے۔ یوریا دو حصوں میں ڈالیں، آدھی پہلے پانی پر اور آدھی دوسرے پانی پر۔ پتوں پر زنگ یا بھورے داغ نظر آئیں تو فوراً ماہر کو پتہ دکھا کر سپرے کریں۔ کٹائی اس وقت کریں جب دانہ دانتوں تلے سخت لگے۔",
+    en: "For wheat: give the first irrigation 20 to 25 days after sowing — it matters most. Split urea into two doses, half at first watering and half at the second. If leaves show rust or brown spots, show a leaf to an expert and spray. Harvest when the grain feels hard between your teeth.",
   },
   {
-    keys: ["یوریا", "خاد", "کھاد", "urea", "fertilizer", "fertiliser", "يوريا"],
-    ur: "یوریا کبھی خشک زمین پر نہ ڈالیں۔ ہمیشہ پانی لگانے کے وقت یا بارش سے پہلے ڈالیں تاکہ جڑوں تک پہنچے۔ ایک ایکڑ گندم یا کپاس کے لیے تقریباً ڈیڑھ سے دو بوری پوری فصل میں کافی ہے، ایک ساتھ ساری نہ ڈالیں۔ زیادہ یوریا سے پودا سوکھتا ہے اور کیڑے بڑھتے ہیں۔",
-    en: "Never spread urea on dry soil. Apply it with irrigation or just before rain so it reaches the roots. For one acre of wheat or cotton, about 1.5 to 2 bags for the whole season is enough — never all at once. Too much urea burns the plant and increases pests.",
+    id: "urea",
+    keys: ["یوریا", "خاد", "کھاد", "ڊي اي پي", "dap", "urea", "fertilizer", "fertiliser", "يوريا", "nitrogen"],
+    ur: "کھاد کا اصول: یوریا کبھی خشک زمین پر نہ ڈالیں، ہمیشہ پانی لگاتے وقت یا بارش سے پہلے ڈالیں۔ ڈی اے پی بوائی کے وقت زمین میں ملا کر ڈالیں، بعد میں ڈالنے سے فائدہ کم ہوتا ہے۔ ایک ایکڑ کے لیے پوری فصل میں تقریباً ڈیڑھ سے دو بوری یوریا کافی ہے، ایک ساتھ نہ ڈالیں۔ زیادہ یوریا سے پودا کمزور ہوتا ہے اور کیڑا بڑھتا ہے۔",
+    en: "Fertilizer rule: never spread urea on dry soil — apply with irrigation or just before rain. DAP should go in at sowing, mixed into the soil. About 1.5 to 2 bags of urea per acre for the whole season is enough, split into doses. Excess urea weakens the plant and attracts pests.",
   },
   {
-    keys: ["کپاس", "cotton", "ڪپاه"],
-    ur: "کپاس میں گلابی سنڈی سب سے خطرناک ہے۔ کھیت میں پھٹی ہوئی مونڈیاں جمع کر کے جلا دیں۔ ہفتے میں دو بار کھیت دیکھیں، اگر پھول یا گھونگا گر رہا ہو تو ماہر سے مشورہ کر کے سپرے کریں۔ پانی اعتدال سے دیں، زیادہ پانی سے پودا کمزور ہوتا ہے۔",
-    en: "In cotton, pink bollworm is the most dangerous pest. Collect and burn fallen bolls. Scout the field twice a week; if flowers or bolls are dropping, consult an expert and spray. Water moderately — too much water weakens the plant.",
+    id: "cotton",
+    keys: ["کپاس", "cotton", "ڪپاه", "پھٹی", "سنڈی گلابی"],
+    ur: "کپاس میں گلابی سنڈی سب سے بڑا خطرہ ہے۔ گری ہوئی مونڈیاں اور پھول جمع کر کے جلا دیں۔ ہفتے میں دو بار کھیت کے مختلف حصے دیکھیں۔ پھول یا ٹینڈا گرنے لگے تو ماہر سے دوا پوچھ کر شام کے وقت سپرے کریں۔ پانی اعتدال سے دیں، زیادہ پانی سے پودا بڑھتا ہے مگر ٹینڈا کم بنتا ہے۔",
+    en: "In cotton, pink bollworm is the biggest threat. Collect and burn fallen bolls and flowers. Scout different spots twice a week. If flowers or bolls start dropping, get an expert recommendation and spray in the evening. Water moderately — too much water grows leaves, not bolls.",
   },
   {
-    keys: ["چاول", "ڻوڻ", "rice", "paddy", "مونجی", "دھان"],
-    ur: "چاول کے کھیت میں پانی کھڑا رکھیں لیکن پودے ڈوبنے نہ پائیں۔ نرسری 25 سے 30 دن کی ہو تو منتقل کریں۔ دانہ بننے کے وقت پانی کم کر دیں۔ تنے کی سنڈی کے لیے پتے پر سوراخ دیکھیں اور ضرورت ہو تو سپرے کرائیں۔",
-    en: "Keep standing water in the rice field but do not submerge the plants. Transplant nursery seedlings at 25 to 30 days old. Reduce water when grains form. Check leaves for holes from stem borer and spray if needed.",
+    id: "rice",
+    keys: ["چاول", "rice", "paddy", "مونجی", "دھان", "ڪمند نه", "سٺو چانور", "چانور"],
+    ur: "چاول میں پانی کھڑا رکھیں مگر پودے ڈوبیں نہیں، دو سے تین انچ کافی ہے۔ نرسری 25 سے 30 دن کی ہو تو منتقل کریں۔ دانہ پکنے کے وقت پانی آہستہ آہستہ کم کریں۔ پتوں میں سوراخ یا سفید بالیاں نظر آئیں تو تنے کی سنڈی ہے، فوراً مشورہ لیں۔",
+    en: "For rice, keep two to three inches of standing water but never submerge the plants. Transplant seedlings at 25 to 30 days. Reduce water gradually as grain matures. Holes in leaves or white empty panicles mean stem borer — get advice at once.",
   },
   {
-    keys: ["مکئی", "مکئي", "maize", "corn"],
-    ur: "مکئی جلدی بوائی سے اچھی پیداوار دیتی ہے۔ پودوں کا فاصلہ تقریباً ایک بالشت رکھیں۔ پہلا پانی 15 سے 20 دن بعد اور بھٹہ بننے کے وقت پانی ضرور دیں۔ گرمی میں پانی کی کمی بھٹے کو خراب کرتی ہے۔",
-    en: "Maize gives the best yield with early sowing. Keep about a hand-span between plants. Give the first water after 15 to 20 days, and never skip irrigation when the cob is forming — water stress at that stage ruins the cob.",
+    id: "maize",
+    keys: ["مکئی", "مکئي", "maize", "corn", "بھٹہ"],
+    ur: "مکئی جلد بوائی سے اچھی پیداوار دیتی ہے۔ پودوں کا فاصلہ ایک بالشت رکھیں۔ پہلا پانی 15 سے 20 دن بعد دیں اور بھٹہ بنتے وقت پانی ہرگز نہ روکیں، ورنہ دانے ادھورے رہ جاتے ہیں۔ گرمی میں ہر 8 سے 10 دن بعد پانی دیں۔",
+    en: "Maize yields best with early sowing. Keep about a hand-span between plants. First irrigation after 15 to 20 days, and never skip water while the cob is forming or the kernels stay empty. In hot weather, irrigate every 8 to 10 days.",
   },
   {
-    keys: ["گنا", "ئيخ", "sugarcane", "ڪماد"],
-    ur: "گنے میں بیج اچھا اور صحت مند لگائیں۔ بوائی کے بعد ہلکا پانی دیں۔ گوڑی وقت پر کریں تاکہ کھڑپت وار نہ بڑھیں۔ رتوا کی بیماری سے بچنے کے لیے صاف بیج استعمال کریں اور متاثرہ پودے اکھاڑ دیں۔",
-    en: "Plant healthy, clean sugarcane seed sets. Give light water after planting. Weed on time so weeds do not take over. Use disease-free seed to avoid red rot, and uproot any infected plants.",
+    id: "sugarcane",
+    keys: ["گنا", "sugarcane", "ڪماد", "کماد", "ڳنو"],
+    ur: "گنے میں صحت مند اور بیماری سے پاک بیج لگائیں۔ بوائی کے فوراً بعد ہلکا پانی دیں۔ گوڑی وقت پر کریں تاکہ جڑی بوٹیاں نہ بڑھیں۔ رتوا سے بچنے کے لیے متاثرہ پودے جڑ سے نکال کر جلا دیں۔",
+    en: "Plant clean, disease-free sugarcane setts. Give a light irrigation right after planting. Weed on time so weeds do not take over. To avoid red rot, uproot and burn infected plants.",
   },
   {
-    keys: ["آم", "mango", "انب", "امب"],
-    ur: "آم کے باغ میں پھل گرنے سے بچانے کے لیے پانی کا خیال رکھیں، نہ بہت کم نہ بہت زیادہ۔ پھل نما دانے پر کیڑوں کا سپرے ماہر کے مشورے سے کریں۔ بوری میں بند نمونے سے مکھی روکیں۔ درختوں کی چھنٹائی فصل کے بعد کریں۔",
-    en: "To stop mango fruit drop, keep watering steady — neither too little nor too much. Spray for fruit fly only with expert advice when fruit is pea-sized. Bagging fruit protects it from flies. Prune trees after harvest.",
+    id: "mango",
+    keys: ["آم", "mango", "انب", "امب", "باغ", "orchard"],
+    ur: "آم میں پھل گرنے کی بڑی وجہ پانی کا اتار چڑھاؤ ہے، پانی برابر دیں۔ پھل مٹر کے دانے جتنا ہو تو پھل مکھی کے لیے ماہر کے مشورے سے ٹریپ یا سپرے لگائیں۔ کٹائی کے فوراً بعد چھنٹائی کریں تاکہ اگلے سال بہار اچھی آئے۔",
+    en: "Mango fruit drop is usually caused by uneven watering — keep it steady. When fruit is pea-sized, use expert-advised traps or spray for fruit fly. Prune right after harvest so next year's flowering is strong.",
   },
   {
-    keys: ["کیڑا", "کیڑے", "سنڈی", "مکھی", "pest", "insect", "سپرے", "spray", "تيلا", "چيٽ"],
-    ur: "کیڑے دیکھتے ہی سپرے نہ کریں۔ پہلے کھیت کے چار حصے دیکھیں کہ کیڑا کتنا پھیلا ہے۔ ہلکا کیڑا ہو تو ہفتہ انتظار کریں، قدرتی دوست کیڑے بھی کام کرتے ہیں۔ سپرے کرنا ہو تو شام کے وقت کریں، میشک کے پتے اور ہاتھ ڈھانپ کر رکھیں، اور صرف ماہر کی بتائی دوا استعمال کریں۔",
-    en: "Do not spray the moment you see one insect. First check four spots in the field to see how far it has spread. For light attack, wait a week — friendly insects also work for you. If spraying is needed, do it in the evening, cover your face and hands, and use only expert-recommended medicine.",
+    id: "pest",
+    keys: ["کیڑا", "کیڑے", "سنڈی", "مکھی", "pest", "insect", "سپرے", "spray", "تيلا", "چيٽ", "سست تیلا", "لشکری"],
+    ur: "ایک کیڑا دیکھ کر فوراً سپرے نہ کریں۔ پہلے کھیت کے چار کونوں سے دس دس پودے دیکھیں کہ کیڑا کتنا ہے۔ ہلکا حملہ ہو تو ایک ہفتہ رکیں، دوست کیڑے خود کام کرتے ہیں۔ سپرے شام کے وقت کریں، منہ اور ہاتھ ڈھانپیں، اور صرف ماہر کی بتائی دوا مقررہ مقدار میں استعمال کریں۔ ایک ہی دوا بار بار نہ ڈالیں۔",
+    en: "Do not spray at the sight of one insect. First check ten plants in each of four corners to judge the level. For a light attack, wait a week — natural predators help. If you must spray, do it in the evening, cover face and hands, use only the recommended product at the correct dose, and rotate chemicals.",
   },
   {
-    keys: ["بارش", "موسم", "rain", "weather", "مينهن", "طوفان"],
-    ur: "بارش سے پہلے سپرے یا یوریا نہ ڈالیں، پیسہ ضائع ہو جائے گا۔ بارش کے بعد کھیت میں پانی کھڑا نہ رہنے دیں، نکاسی کا راستہ بنائیں۔ اگر رپورٹ میں بارش دکھائی دے تو پانی لگانے کا وقت آگے بڑھا دیں۔",
-    en: "Do not spray or apply urea just before rain — the money goes to waste. After rain, do not let water stand in the field; make a drainage path. If your report shows rain coming, delay the next irrigation.",
+    id: "weather",
+    keys: ["بارش", "موسم", "rain", "weather", "مينهن", "طوفان", "سردی", "گرمی", "کہرا", "پالا", "frost"],
+    ur: "بارش سے پہلے سپرے یا یوریا نہ ڈالیں، پیسہ بہہ جائے گا۔ بارش کے بعد کھیت میں پانی کھڑا نہ رہنے دیں، نکاسی کی نالی بنائیں۔ کہرا یا پالا پڑنے کا خطرہ ہو تو شام کو ہلکا پانی لگا دیں، اس سے فصل محفوظ رہتی ہے۔",
+    en: "Do not spray or apply urea right before rain — it washes away. After rain, drain standing water from the field. If frost is expected, apply a light evening irrigation; it protects the crop.",
   },
   {
-    keys: ["بوائی", "کاشت", "بیج", "sowing", "seed", "پوک"],
-    ur: "بوائی ہمیشہ وقت پر کریں۔ گندم نومبر میں، کپاس اپریل مئی میں، چاول مئی جون میں۔ بیج صاف اور تصدیق شدہ لیں۔ بوائی سے پہلے زمین میں وائیگا ہو، یعنی مٹی میں ہلکی نمی۔ دیر سے بوائی پیداوار کم کرتی ہے۔",
-    en: "Always sow on time. Wheat in November, cotton in April-May, rice in May-June. Use clean certified seed. Sow when the soil has light moisture. Late sowing reduces yield.",
+    id: "sowing",
+    keys: ["بوائی", "کاشت", "بیج", "sowing", "seed", "پوک", "کب لگائیں", "when to sow"],
+    ur: "بوائی وقت پر کریں: گندم نومبر میں، کپاس اپریل مئی میں، چاول مئی جون میں، مکئی فروری یا جولائی میں۔ تصدیق شدہ صاف بیج لیں اور بوائی سے پہلے زمین میں ہلکی نمی یقینی بنائیں۔ دیر سے بوائی ہر ہفتے کے حساب سے پیداوار گھٹاتی ہے۔",
+    en: "Sow on time: wheat in November, cotton April-May, rice May-June, maize February or July. Use certified clean seed and sow into soil with light moisture. Every week of delay costs yield.",
   },
   {
-    keys: ["پانی", "آبپاشی", "سنچائی", "irrigation", "water", "پاڻي"],
-    ur: "پانی کا اصول سادہ ہے: زمین کو مکمل سوکھنے نہ دیں اور مکمل ڈبونے نہ دیں۔ مٹی ہاتھ میں لیں، اگر گیند بن جائے تو پانی کی ضرورت نہیں، اگر بکھر جائے تو پانی دیں۔ فصل کے دانہ اور پھول کے وقت پانی کبھی نہ روکیں۔",
-    en: "The rule of water is simple: never let the soil dry out completely and never flood it. Take soil in your hand — if it forms a ball, no water needed; if it crumbles, irrigate. Never skip water at flowering and grain filling stages.",
+    id: "water",
+    keys: ["پانی", "آبپاشی", "سنچائی", "irrigation", "water", "پاڻي", "کب پانی"],
+    ur: "پانی کا اصول سادہ ہے: زمین نہ بالکل سوکھے، نہ ڈوبے۔ مٹھی میں مٹی لیں، گیند بن جائے تو پانی کی ضرورت نہیں، بکھر جائے تو پانی دیں۔ پھول اور دانہ بننے کے وقت پانی کبھی نہ روکیں۔ اگر رپورٹ میں بارش ہے تو پانی آگے بڑھا دیں۔",
+    en: "Water rule: never let soil go bone dry or flood it. Squeeze soil in your fist — if it forms a ball, no water needed; if it crumbles, irrigate. Never skip water at flowering and grain filling. If rain is forecast, delay the irrigation.",
   },
   {
-    keys: ["زمین", "مٹی", "soil", "land", "ٽٽل", "زمين"],
-    ur: "زمین کی جانچ ہر دو سال میں کرائیں تاکہ پتہ چلے کونسی خاد کم ہے۔ ہل گہرا چلائیں تاکہ پانی اندر تک جائے۔ ہر سال ایک ہی فصل نہ لگائیں، مونگ یا تل جیسی فصل زمین کو تازہ کرتی ہے۔",
-    en: "Get your soil tested every two years to know which nutrient is low. Plough deep so water soaks in. Do not grow the same crop every year — legumes like mung bean refresh the soil.",
+    id: "soil",
+    keys: ["زمین", "مٹی", "soil", "land", "زمين", "کلر", "salinity", "سیم", "تھور"],
+    ur: "زمین کی جانچ ہر دو سال میں کروائیں تاکہ پتہ چلے کون سی خوراک کم ہے۔ ہل گہرا چلائیں تاکہ پانی نیچے جائے۔ کلراٹھی یا تھور والی زمین میں جپسم ڈالیں اور اضافی پانی سے دھلائی کریں۔ ہر سال ایک ہی فصل نہ لگائیں، مونگ یا تل زمین کو طاقت دیتے ہیں۔",
+    en: "Test your soil every two years to see which nutrient is short. Plough deep so water soaks in. For saline or sodic land, apply gypsum and leach with extra water. Do not grow the same crop each year — mung bean or sesame restores the soil.",
   },
   {
-    keys: ["بیماری", "بيماري", "زنگ", "disease", "fungus", "رسّا", "پیلے", "پیلا"],
-    ur: "پتے پر داغ یا زنگ نظر آئے تو متاثرہ پتے توڑ کر کھیت سے باہر جلائیں۔ گیلے موسم میں بیماری تیز پھیلتی ہے، اس لیے پانی اعتدال سے دیں۔ سپرے سے پہلے قریبی زرعی دکان یا ماہر کو پتہ دکھائیں تاکہ صحیح دوا ملے۔",
-    en: "If you see spots or rust on leaves, remove and burn infected leaves outside the field. Disease spreads fast in humid weather, so water moderately. Before spraying, show a leaf to the nearest agri shop or expert to get the right medicine.",
+    id: "disease",
+    keys: ["بیماری", "بيماري", "زنگ", "disease", "fungus", "پیلے", "پیلا", "داغ", "کانگیاری", "blight"],
+    ur: "پتوں پر داغ، زنگ یا پیلاہٹ ہو تو متاثرہ پتے توڑ کر کھیت سے باہر جلائیں۔ گیلے اور بند موسم میں بیماری تیز پھیلتی ہے، اس لیے پانی اعتدال سے دیں اور پودوں میں ہوا کا گزر رکھیں۔ سپرے سے پہلے متاثرہ پتہ قریبی زرعی مرکز میں دکھائیں تاکہ صحیح دوا ملے۔",
+    en: "For leaf spots, rust or yellowing, remove and burn infected leaves outside the field. Disease spreads fast in humid, still weather — water moderately and keep air moving between plants. Before spraying, show an infected leaf at the nearest agriculture centre to get the right product.",
   },
   {
-    keys: ["جانور", "دودھ", "بھینس", "گائے", "animal", "cow", "buffalo", "milk", "ڍور"],
-    ur: "دودھ دینے والے جانور کو صاف پانی دن میں کئی بار پلائیں۔ ونڈا اور ہرا چارہ ملا کر دیں، صرف سُکا چارہ دودھ کم کرتا ہے۔ جانور کا پاؤں اور تھن صاف رکھیں۔ تھنیلا بیماری پر فوراً ڈاکٹر کو بلائیں۔",
-    en: "Give a milking animal clean water several times a day. Mix feed concentrate with green fodder — dry fodder alone reduces milk. Keep hooves and udder clean. Call a vet immediately for mastitis.",
+    id: "weeds",
+    keys: ["جڑی", "بوٹی", "گھاس", "weed", "کھڑپت", "نلائی", "گوڈی"],
+    ur: "جڑی بوٹیاں فصل کی خوراک اور پانی کھا جاتی ہیں۔ پہلا صفایا بوائی کے 20 سے 30 دن کے اندر کریں، بعد میں فائدہ کم ہوتا ہے۔ ہاتھ سے گوڈی سب سے سستی ہے۔ دوا استعمال کرنی ہو تو فصل اور بوٹی کے مطابق دوا لیں اور مٹی نم ہونے پر ڈالیں۔",
+    en: "Weeds steal water and nutrients. Do the first weeding within 20 to 30 days of sowing — later is much less useful. Hand weeding is cheapest. If using a herbicide, match it to the crop and weed type and apply when the soil is moist.",
   },
   {
-    keys: ["سبزی", "پیاز", "آلو", "ٹماٹر", "onion", "potato", "tomato", "vegetable"],
-    ur: "سبزیوں میں پیاز اور آلو پانی کا خیال رکھیں، چھینٹا یا ڈرپ سچائی بہتر ہے۔ پیاز کی گودی نرم مٹی میں کریں۔ ٹماٹر میں ڈنٹھل کا سہارا دیں۔ دانہ سنبھالنے سے پہلے پانی بند کریں تاکہ گلن نہ ہو۔",
-    en: "For vegetables like onion and potato, steady light watering or drip works best. Plant onion in soft soil. Stake tomato plants. Stop watering onions before harvest so bulbs do not rot.",
+    id: "livestock",
+    keys: ["جانور", "دودھ", "بھینس", "گائے", "animal", "cow", "buffalo", "milk", "ڍور", "بکری", "goat"],
+    ur: "دودھ دینے والے جانور کو دن میں کئی بار صاف پانی پلائیں۔ ونڈا اور ہرا چارہ ملا کر دیں، صرف سوکھا چارہ دودھ کم کرتا ہے۔ باڑہ خشک اور صاف رکھیں، تھن دودھ نکالنے سے پہلے اور بعد میں دھوئیں۔ تھنیلا یا بخار ہو تو فوراً ڈاکٹر بلائیں۔ ہر سال منہ کھر کی ویکسین لگوائیں۔",
+    en: "Give milking animals clean water several times a day. Mix concentrate with green fodder — dry fodder alone cuts milk. Keep the shed dry and clean, and wash the udder before and after milking. Call a vet at once for mastitis or fever, and vaccinate yearly for foot-and-mouth disease.",
+  },
+  {
+    id: "vegetables",
+    keys: ["سبزی", "پیاز", "آلو", "ٹماٹر", "onion", "potato", "tomato", "vegetable", "مرچ", "chilli"],
+    ur: "سبزیوں میں ہلکا اور بار بار پانی بہتر ہے، ڈرپ ہو تو سب سے اچھا۔ پیاز نرم بھربھری زمین میں لگائیں اور کٹائی سے دو ہفتے پہلے پانی بند کر دیں۔ ٹماٹر اور مرچ کو سہارا دیں تاکہ پھل زمین سے نہ لگے۔ آلو میں مٹی چڑھانا ضروری ہے ورنہ آلو ہرا ہو جاتا ہے۔",
+    en: "Vegetables do best with light, frequent watering — drip is ideal. Plant onions in soft, loose soil and stop watering two weeks before harvest. Stake tomatoes and chillies so fruit stays off the ground. Earth up potatoes or the tubers turn green.",
+  },
+  {
+    id: "market",
+    keys: ["قیمت", "منڈی", "بیچ", "price", "market", "منافع", "خرچ", "cost"],
+    ur: "منڈی میں فصل ایک ساتھ نہ بیچیں، تھوڑی تھوڑی بیچنے سے قیمت بہتر ملتی ہے۔ کٹائی کے فوراً بعد قیمت سب سے کم ہوتی ہے، اگر ذخیرہ کر سکیں تو کچھ ہفتے رکھیں۔ اپنا خرچ لکھ کر رکھیں: بیج، کھاد، پانی، مزدوری — تب ہی اصل منافع پتہ چلتا ہے۔",
+    en: "Do not sell your whole crop at once — selling in lots usually gets a better price. Prices are lowest right after harvest, so store some if you can. Write down every cost — seed, fertilizer, water, labour — that is the only way to know your real profit.",
+  },
+  {
+    id: "app",
+    keys: ["ایپ", "رپورٹ", "نقشہ", "app", "report", "map", "کھیت شامل", "field"],
+    ur: "اس ایپ میں اپنا کھیت نقشے پر بنائیں، پھر ہر ہفتے رپورٹ میں موسم، فصل کی صحت کے اشاریے اور مشورے ملیں گے۔ رپورٹ والے صفحے پر کھیت چنیں اور ہفتہ وار مشورہ دیکھیں۔ نیٹ ورک نہ ہو تو پرانی رپورٹ اور یہ مفت مشورہ پھر بھی کام کرتے ہیں۔",
+    en: "In this app, draw your field on the map, then each week the report page shows weather, crop health indices and suggestions. Pick your field on the Reports page to see the weekly advice. With no network, saved reports and this free assistant still work.",
   },
 ];
 
+const GREETING_KEYS = ["سلام", "اسلام", "hello", "hi ", "hey", "salam", "assalam", "کیسے ہو", "خیر"];
+
+const GREETING = {
+  ur: "وعلیکم السلام! میں کسان دوست ہوں، آپ کا مفت زرعی مشیر۔ مجھ سے گندم، کپاس، چاول، مکئی، گنا، آم، سبزی، کھاد، پانی، کیڑے، بیماری یا جانوروں کے بارے میں پوچھیں۔ آپ صرف فصل کا نام اور مسئلہ بتائیں۔",
+  en: "Assalam-o-Alaikum! I am Kisan Dost, your free farm adviser. Ask me about wheat, cotton, rice, maize, sugarcane, mango, vegetables, fertilizer, water, pests, disease or livestock. Just tell me the crop and the problem.",
+};
+
+const IDENTITY_KEYS = ["تم کون", "آپ کون", "who are you", "تنهنجو نالو", "نام کیا", "کسان دوست"];
+
+const IDENTITY = {
+  ur: "میں کسان دوست ہوں۔ میں بغیر انٹرنیٹ کے آپ کے موبائل پر ہی کام کرتا ہوں اور بالکل مفت مشورہ دیتا ہوں۔ کھیت، فصل، کھاد، پانی، کیڑے یا جانور — جو پوچھنا ہو پوچھیں۔",
+  en: "I am Kisan Dost. I run right on your phone without internet and my advice is completely free. Ask me anything about your field, crop, fertilizer, water, pests or livestock.",
+};
+
+const THANKS_KEYS = ["شکریہ", "مہربانی", "thanks", "thank you", "ڀلي"];
+
+const THANKS = {
+  ur: "اللہ آپ کی فصل میں برکت دے۔ جب بھی کوئی مسئلہ ہو، مجھ سے پوچھ لیں۔",
+  en: "May your harvest be blessed. Ask me again whenever a problem comes up.",
+};
+
 const FALLBACK = {
-  ur: "میں آپ کا سوال سمجھنے کی کوشش کر رہا ہوں۔ براہ کرم فصل کا نام بتائیں، مثلاً گندم، کپاس، چاول یا آم، اور پوچھیں کہ پانی کب دیں، خاد کتنی ڈالیں، یا کیڑے کا کیا علاج ہے۔",
-  en: "I am trying to understand your question. Please tell me the crop name — for example wheat, cotton, rice or mango — and ask when to water, how much fertilizer to use, or how to treat pests.",
+  ur: "میں آپ کی بات پوری طرح سمجھ نہیں سکا۔ براہ کرم فصل کا نام بتائیں، مثلاً گندم، کپاس، چاول، مکئی، گنا، آم یا سبزی، اور ساتھ مسئلہ بتائیں — جیسے پانی کب دیں، کھاد کتنی ڈالیں، یا پتے پیلے ہو رہے ہیں۔",
+  en: "I could not fully understand that. Please name the crop — wheat, cotton, rice, maize, sugarcane, mango or a vegetable — and the problem, for example when to irrigate, how much fertilizer, or leaves turning yellow.",
 };
 
 const RTL_RE = /[\u0600-\u06FF\u0750-\u077F]/;
 
+function includesAny(haystack: string, keys: string[]) {
+  return keys.some((key) => haystack.includes(key.trim().toLowerCase()));
+}
+
+/** Scores a topic by how many of its keys appear in the question. */
+function scoreTopic(question: string, topic: Topic) {
+  let score = 0;
+  for (const key of topic.keys) {
+    const k = key.trim().toLowerCase();
+    if (k.length > 1 && question.includes(k)) score += k.length > 3 ? 2 : 1;
+  }
+  return score;
+}
+
 /**
- * Answers a farmer's question from the built-in knowledge base.
- * Returns the answer text and whether it should render right-to-left.
+ * Answers a farmer's question from the Kisan Dost knowledge base.
+ * Combines up to two matching topics so answers feel like a real adviser.
  */
 export function answerOffline(question: string): { answer: string; rtl: boolean } {
   const q = question.toLowerCase();
   const rtl = RTL_RE.test(question);
+  const pick = (pair: { ur: string; en: string }) => (rtl ? pair.ur : pair.en);
 
-  let best: Topic | null = null;
-  let bestScore = 0;
-  for (const topic of TOPICS) {
-    let score = 0;
-    for (const key of topic.keys) {
-      if (q.includes(key.toLowerCase())) score += 1;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = topic;
-    }
+  if (!q.trim()) return { answer: pick(FALLBACK), rtl };
+  if (includesAny(q, IDENTITY_KEYS)) return { answer: pick(IDENTITY), rtl };
+
+  const scored = TOPICS.map((topic) => ({ topic, score: scoreTopic(q, topic) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (scored.length === 0) {
+    if (includesAny(q, THANKS_KEYS)) return { answer: pick(THANKS), rtl };
+    if (includesAny(q, GREETING_KEYS)) return { answer: pick(GREETING), rtl };
+    return { answer: pick(FALLBACK), rtl };
   }
 
-  if (!best) {
-    return { answer: rtl ? FALLBACK.ur : FALLBACK.en, rtl };
-  }
-  return { answer: rtl ? best.ur : best.en, rtl };
+  const parts = scored.slice(0, 2).map((entry) => pick(entry.topic));
+  return { answer: parts.join(rtl ? "\n" : "\n"), rtl };
 }
