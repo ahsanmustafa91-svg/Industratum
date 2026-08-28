@@ -292,7 +292,7 @@ function AssistantPage() {
                 className="gap-1.5"
                 onClick={() => switchMode("free")}
               >
-                <WifiOff className="size-3.5" /> Free · offline
+                <WifiOff className="size-3.5" /> Kisan Dost · free
               </Button>
               <Button
                 size="sm"
