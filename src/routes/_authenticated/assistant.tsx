@@ -21,13 +21,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/assistant")({
   head: () => ({
     meta: [
-      { title: "Voice assistant — TerraSense" },
+      { title: "Kisan Dost — free voice adviser" },
       {
         name: "description",
         content:
-          "Ask farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and hear the answer spoken back in the same language — free and offline.",
+          "Kisan Dost answers farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and speaks the reply back — free, offline, no credits needed.",
       },
-      { property: "og:title", content: "Voice assistant — TerraSense" },
+      { property: "og:title", content: "Kisan Dost — free voice adviser" },
       {
         property: "og:description",
         content: "Free offline voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/_authenticated/assistant")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+
   component: AssistantPage,
 });
 
@@ -262,8 +263,9 @@ function AssistantPage() {
 
   return (
     <DashboardShell
-      title="Voice assistant"
-      description="سنڌي • سرائيڪي • اردو • پنجابي • English"
+      title="Kisan Dost"
+      description="مفت مشورہ • سنڌي • سرائيڪي • اردو • پنجابي • English"
+
       actions={
         <Button
           variant="ghost"
@@ -290,7 +292,7 @@ function AssistantPage() {
                 className="gap-1.5"
                 onClick={() => switchMode("free")}
               >
-                <WifiOff className="size-3.5" /> Free · offline
+                <WifiOff className="size-3.5" /> Kisan Dost · free
               </Button>
               <Button
                 size="sm"
@@ -333,9 +335,10 @@ function AssistantPage() {
 
             <p className="text-sm text-muted-foreground" dir="rtl">
               {mode === "free"
-                ? "مفت موڊ: بغير انٽرنيٽ ۽ بغير ڪريڊٽ ڪم ڪري ٿو. مائيڪ تي ٽيپ ڪريو ۽ سوال پڇو."
+                ? "ڪسان دوست: بغير انٽرنيٽ ۽ بغير ڪريڊٽ مفت مشورو. مائيڪ تي ٽيپ ڪريو، فصل جو نالو ۽ مسئلو ٻڌايو."
                 : "مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو."}
             </p>
+
           </CardContent>
         </Card>
 
