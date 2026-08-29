@@ -21,16 +21,16 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/assistant")({
   head: () => ({
     meta: [
-      { title: "Kisan Dost — free voice adviser" },
+      { title: "Kisan Dost — voice farm adviser" },
       {
         name: "description",
         content:
-          "Kisan Dost answers farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and speaks the reply back — free, offline, no credits needed.",
+          "Kisan Dost answers farming questions by voice in Sindhi, Saraiki, Urdu, Punjabi or English and speaks the reply back — smart online, and still helpful offline in the field.",
       },
-      { property: "og:title", content: "Kisan Dost — free voice adviser" },
+      { property: "og:title", content: "Kisan Dost — voice farm adviser" },
       {
         property: "og:description",
-        content: "Free offline voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
+        content: "Voice agronomy advice for Pakistani farmers in Sindhi, Saraiki, Urdu and Punjabi.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -40,8 +40,7 @@ export const Route = createFileRoute("/_authenticated/assistant")({
   component: AssistantPage,
 });
 
-type Turn = { role: "user" | "assistant"; content: string };
-type Mode = "free" | "cloud";
+type Turn = { role: "user" | "assistant"; content: string; source?: "ai" | "offline" };
 
 const LANGUAGES = [
   { code: "ur-PK", label: "اردو" },
@@ -69,7 +68,6 @@ function formatAnswer(text: string) {
 }
 
 function AssistantPage() {
-  const [mode, setMode] = useState<Mode>("free");
   const [lang, setLang] = useState("ur-PK");
   const [displayLang, setDisplayLang] = useState("ur-PK");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -80,6 +78,7 @@ function AssistantPage() {
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [loadingVoice, setLoadingVoice] = useState(false);
   const [typed, setTyped] = useState("");
+  const [offlineNoticeShown, setOfflineNoticeShown] = useState(false);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const listenRef = useRef<ListenHandle | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -109,13 +108,17 @@ function AssistantPage() {
     setSpeakingIndex(null);
   };
 
-  /** Free mode speaks with the device voice; cloud mode uses the paid TTS route. */
-  const speak = async (text: string, index: number) => {
+  const speakWithDevice = (text: string, index: number) => {
+    setSpeakingIndex(index);
+    speakOnDevice(text, isRtl(text) ? displayLang : "en-US", () => setSpeakingIndex(null));
+  };
+
+  /** Natural cloud voice when online; device voice as an automatic fallback. */
+  const speak = async (text: string, index: number, source: Turn["source"] = "ai") => {
     stopAudio();
     if (!text.trim()) return;
-    if (mode === "free") {
-      setSpeakingIndex(index);
-      speakOnDevice(text, isRtl(text) ? displayLang : "en-US", () => setSpeakingIndex(null));
+    if (source === "offline" || !navigator.onLine) {
+      speakWithDevice(text, index);
       return;
     }
     setLoadingVoice(true);
@@ -125,10 +128,7 @@ function AssistantPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      if (!response.ok) {
-        const detail = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(detail.error ?? `Voice reply failed (${response.status})`);
-      }
+      if (!response.ok) throw new Error("cloud voice unavailable");
       const blob = await response.blob();
       const audio = new Audio(URL.createObjectURL(blob));
       audioRef.current = audio;
@@ -136,36 +136,49 @@ function AssistantPage() {
       audio.onerror = () => setSpeakingIndex(null);
       setSpeakingIndex(index);
       await audio.play();
-    } catch (error) {
-      setSpeakingIndex(null);
-      toast.error(error instanceof Error ? error.message : "Could not play the voice reply");
+    } catch {
+      speakWithDevice(text, index);
     } finally {
       setLoadingVoice(false);
     }
   };
 
-  /** Free path: answer locally from the built-in agronomy brain. */
-  const answerFree = (question: string) => {
-    stopAudio();
-    const { answer } = answerOffline(question);
+  const pushTurns = (question: string | null, answer: string, source: Turn["source"]) => {
     let answerIndex = 0;
     setTurns((prev) => {
       const next = [
         ...prev,
-        { role: "user" as const, content: question },
-        { role: "assistant" as const, content: answer },
+        ...(question ? [{ role: "user" as const, content: question }] : []),
+        { role: "assistant" as const, content: answer, source },
       ];
       answerIndex = next.length - 1;
       return next;
     });
-    if (voiceOn) void speak(answer, answerIndex);
+    if (voiceOn) void speak(answer, answerIndex, source);
   };
 
-  const send = async (payload: { audio?: Blob; text?: string }) => {
+  const fallbackOffline = (question: string) => {
+    const { answer } = answerOffline(question);
+    if (!offlineNoticeShown) {
+      setOfflineNoticeShown(true);
+      toast.info("Kisan Dost is answering from its built-in knowledge (no internet or AI credits right now).");
+    }
+    pushTurns(null, answer, "offline");
+  };
+
+  /** Ask the real Kisan Dost AI; fall back to the built-in adviser if it cannot be reached. */
+  const ask = async (payload: { audio?: Blob; text?: string }) => {
     setBusy(true);
     stopAudio();
-    const history = turns.slice(-6);
+    const history = turns.slice(-6).map(({ role, content }) => ({ role, content }));
     if (payload.text) setTurns((prev) => [...prev, { role: "user", content: payload.text as string }]);
+
+    if (payload.text && !navigator.onLine) {
+      fallbackOffline(payload.text);
+      setBusy(false);
+      return;
+    }
+
     try {
       const form = new FormData();
       if (payload.audio) form.append("audio", payload.audio, "recording.wav");
@@ -173,47 +186,55 @@ function AssistantPage() {
       form.append("history", JSON.stringify(history));
 
       const response = await fetch("/api/voice", { method: "POST", body: form });
-      const json = (await response.json()) as { transcript?: string; answer?: string; error?: string };
-      if (!response.ok || json.error) throw new Error(json.error ?? `Request failed (${response.status})`);
+      const json = (await response.json().catch(() => ({}))) as {
+        transcript?: string;
+        answer?: string;
+        error?: string;
+      };
+      if (!response.ok || json.error || !json.answer) throw new Error(json.error ?? `Request failed (${response.status})`);
 
-      let answerIndex = 0;
-      setTurns((prev) => {
-        const next = [
-          ...prev,
-          ...(payload.text ? [] : [{ role: "user" as const, content: json.transcript ?? "" }]),
-          { role: "assistant" as const, content: json.answer ?? "" },
-        ];
-        answerIndex = next.length - 1;
-        return next;
-      });
-      if (voiceOn) void speak(json.answer ?? "", answerIndex);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Something went wrong");
+      pushTurns(payload.text ? null : (json.transcript ?? ""), json.answer, "ai");
+    } catch {
+      const question = payload.text ?? "";
+      if (question) fallbackOffline(question);
+      else toast.error("Could not reach Kisan Dost AI. Please try again, or type your question.");
     } finally {
       setBusy(false);
     }
   };
 
   const toggleRecording = async () => {
-    if (mode === "free") {
-      if (recording) {
-        listenRef.current?.stop();
+    if (recording) {
+      if (listenRef.current) {
+        listenRef.current.stop();
         listenRef.current = null;
         setRecording(false);
         return;
       }
-      if (!speechRecognitionSupported()) {
-        toast.error("This device cannot listen offline — please type your question.");
+      const recorder = recorderRef.current;
+      recorderRef.current = null;
+      setRecording(false);
+      if (!recorder) return;
+      const blob = await recorder.stop();
+      if (blob.size < 3000) {
+        toast.error("That recording was too short — please try again.");
         return;
       }
-      stopAudio();
+      await ask({ audio: blob });
+      return;
+    }
+
+    stopAudio();
+
+    // Device speech recognition first: it is free, fast, and works with weak signal.
+    if (speechRecognitionSupported()) {
       setPartial("");
       setRecording(true);
       listenRef.current = listenOnce(lang, {
         onPartial: setPartial,
         onResult: (text) => {
           setPartial("");
-          answerFree(text);
+          void ask({ text });
         },
         onError: (message) => {
           setPartial("");
@@ -228,21 +249,7 @@ function AssistantPage() {
       return;
     }
 
-    if (recording) {
-      const recorder = recorderRef.current;
-      recorderRef.current = null;
-      setRecording(false);
-      if (!recorder) return;
-      const blob = await recorder.stop();
-      if (blob.size < 3000) {
-        toast.error("That recording was too short — please try again.");
-        return;
-      }
-      await send({ audio: blob });
-      return;
-    }
     try {
-      stopAudio();
       recorderRef.current = await startRecording();
       setRecording(true);
     } catch {
@@ -250,22 +257,10 @@ function AssistantPage() {
     }
   };
 
-  const switchMode = (next: Mode) => {
-    listenRef.current?.abort();
-    listenRef.current = null;
-    recorderRef.current?.cancel();
-    recorderRef.current = null;
-    setRecording(false);
-    setPartial("");
-    stopAudio();
-    setMode(next);
-  };
-
   return (
     <DashboardShell
       title="Kisan Dost"
-      description="مفت مشورہ • سنڌي • سرائيڪي • اردو • پنجابي • English"
-
+      description="مشورو • سنڌي • سرائيڪي • اردو • پنجابي • English"
       actions={
         <Button
           variant="ghost"
@@ -286,59 +281,36 @@ function AssistantPage() {
         <Card className="surface-card border-0">
           <CardContent className="space-y-3 p-4">
             <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant={mode === "free" ? "default" : "secondary"}
-                className="gap-1.5"
-                onClick={() => switchMode("free")}
-              >
-                <WifiOff className="size-3.5" /> Kisan Dost · free
-              </Button>
-              <Button
-                size="sm"
-                variant={mode === "cloud" ? "default" : "secondary"}
-                className="gap-1.5"
-                onClick={() => switchMode("cloud")}
-              >
-                <Sparkles className="size-3.5" /> Smarter (uses AI credits)
-              </Button>
+              {["سنڌي", "سرائیکی", "اردو", "پنجابی", "English"].map((label) => (
+                <Badge key={label} variant="secondary">
+                  {label}
+                </Badge>
+              ))}
             </div>
 
-            {mode === "free" && (
-              <div className="flex flex-wrap gap-2">
-                {LANGUAGES.map((item) => (
-                  <Button
-                    key={item.label}
-                    size="sm"
-                    variant={displayLang === DISPLAY_LANG_BY_LABEL[item.label] ? "secondary" : "ghost"}
-                    className={cn("h-8 px-3 text-sm", displayLang === DISPLAY_LANG_BY_LABEL[item.label] && "ring-1 ring-primary")}
-                    onClick={() => {
-                      setLang(item.code);
-                      setDisplayLang(DISPLAY_LANG_BY_LABEL[item.label] ?? item.code);
-                    }}
-                  >
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            {mode === "cloud" && (
-              <div className="flex flex-wrap gap-2">
-                {["سنڌي", "سرائیکی", "اردو", "پنجابی", "English"].map((label) => (
-                  <Badge key={label} variant="secondary">
-                    {label}
-                  </Badge>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {LANGUAGES.map((item) => (
+                <Button
+                  key={item.label}
+                  size="sm"
+                  variant={displayLang === DISPLAY_LANG_BY_LABEL[item.label] ? "secondary" : "ghost"}
+                  className={cn(
+                    "h-8 px-3 text-sm",
+                    displayLang === DISPLAY_LANG_BY_LABEL[item.label] && "ring-1 ring-primary",
+                  )}
+                  onClick={() => {
+                    setLang(item.code);
+                    setDisplayLang(DISPLAY_LANG_BY_LABEL[item.label] ?? item.code);
+                  }}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
 
             <p className="text-sm text-muted-foreground" dir="rtl">
-              {mode === "free"
-                ? "ڪسان دوست: بغير انٽرنيٽ ۽ بغير ڪريڊٽ مفت مشورو. مائيڪ تي ٽيپ ڪريو، فصل جو نالو ۽ مسئلو ٻڌايو."
-                : "مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ سوال پڇو ۔ جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو."}
+              ڪسان دوست: مائيڪ تي ٽيپ ڪريو، پنهنجي زبان ۾ فصل ۽ مسئلو ٻڌايو. جواب ساڳي زبان ۾ ٻڌو ۽ پڙهو.
             </p>
-
           </CardContent>
         </Card>
 
@@ -379,22 +351,35 @@ function AssistantPage() {
                     <p key={lineIndex}>{line}</p>
                   ))}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
-                  onClick={() => (active ? stopAudio() : speak(turn.content, index))}
-                  disabled={loadingVoice && !active}
-                >
-                  {loadingVoice && !active ? (
-                    <Loader2 className="size-3.5 animate-spin" />
-                  ) : active ? (
-                    <Square className="size-3.5" />
-                  ) : (
-                    <Volume2 className="size-3.5" />
-                  )}
-                  {active ? "Stop" : "Listen"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+                    onClick={() => (active ? stopAudio() : speak(turn.content, index, turn.source))}
+                    disabled={loadingVoice && !active}
+                  >
+                    {loadingVoice && !active ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : active ? (
+                      <Square className="size-3.5" />
+                    ) : (
+                      <Volume2 className="size-3.5" />
+                    )}
+                    {active ? "Stop" : "Listen"}
+                  </Button>
+                  <span className="flex items-center gap-1 text-[0.7rem] text-muted-foreground">
+                    {turn.source === "offline" ? (
+                      <>
+                        <WifiOff className="size-3" /> built-in
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="size-3" /> Kisan Dost AI
+                      </>
+                    )}
+                  </span>
+                </div>
               </div>
             );
           })}
@@ -405,7 +390,7 @@ function AssistantPage() {
           )}
           {busy && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Listening and thinking…
+              <Loader2 className="size-4 animate-spin" /> Kisan Dost is thinking…
             </div>
           )}
         </div>
@@ -421,7 +406,7 @@ function AssistantPage() {
             {recording ? <Square className="size-7" /> : <Mic className="size-8" />}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {recording ? "Listening… tap to stop" : mode === "free" ? "Tap to speak — free, no internet" : "Tap to speak"}
+            {recording ? "Listening… tap to stop" : "Tap to speak in your own language"}
           </p>
 
           <form
@@ -431,8 +416,7 @@ function AssistantPage() {
               const value = typed.trim();
               if (!value || busy) return;
               setTyped("");
-              if (mode === "free") answerFree(value);
-              else void send({ text: value });
+              void ask({ text: value });
             }}
           >
             <Input
