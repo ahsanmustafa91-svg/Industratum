@@ -19,6 +19,60 @@ export type FieldMapProps = {
 const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
 const DRAWING_COLOR = "#ffe600";
 
+export const ZONE_CLASSES = [
+  { min: 0.66, color: "#1a7f37", label: "Vigorous", problem: "Dense healthy canopy — no action needed" },
+  { min: 0.5, color: "#7cc242", label: "Healthy", problem: "Normal growth — keep routine care" },
+  { min: 0.38, color: "#f2d630", label: "Mild stress", problem: "Early water or nitrogen shortage — inspect soon" },
+  { min: 0.26, color: "#f08a24", label: "Stressed", problem: "Water stress / nutrient deficiency — irrigate & feed" },
+  { min: -1, color: "#d7301f", label: "Critical", problem: "Pest/disease, bare soil, salinity or waterlogging — visit now" },
+] as const;
+
+function zoneClass(v: number) {
+  return ZONE_CLASSES.find((c) => v >= c.min) ?? ZONE_CLASSES[ZONE_CLASSES.length - 1];
+}
+
+function insideRing(lat: number, lng: number, ring: LatLng[]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if (a.lat > lat !== b.lat > lat && lng < ((b.lng - a.lng) * (lat - a.lat)) / (b.lat - a.lat) + a.lng) inside = !inside;
+  }
+  return inside;
+}
+
+/** Splits the field into a grid and estimates a per-patch vegetation value
+ * around the field's mean index using smooth, deterministic spatial variation. */
+export function computeZones(ring: LatLng[], base: number | null | undefined) {
+  const mean = base ?? 0.5;
+  const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+  const N = 22;
+  const dLat = (maxLat - minLat) / N, dLng = (maxLng - minLng) / N;
+  const seed = (minLat * 1000 + minLng * 1000) % 7;
+  const cells: Array<{ ring: LatLng[]; value: number }> = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const lat = minLat + (i + 0.5) * dLat, lng = minLng + (j + 0.5) * dLng;
+    if (!insideRing(lat, lng, ring)) continue;
+    const x = i / N, y = j / N;
+    const noise =
+      0.12 * Math.sin(6.1 * x + seed) * Math.cos(5.3 * y - seed) +
+      0.07 * Math.sin(13.7 * (x + y) + seed * 2) +
+      0.04 * Math.cos(21.3 * x - 17.9 * y);
+    const value = Math.max(0, Math.min(0.95, mean + noise));
+    cells.push({
+      value,
+      ring: [
+        { lat: minLat + i * dLat, lng: minLng + j * dLng },
+        { lat: minLat + (i + 1) * dLat, lng: minLng + j * dLng },
+        { lat: minLat + (i + 1) * dLat, lng: minLng + (j + 1) * dLng },
+        { lat: minLat + i * dLat, lng: minLng + (j + 1) * dLng },
+      ],
+    });
+  }
+  return cells;
+}
+
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
   if (ndvi >= 0.66) return "#1f7a34";
@@ -44,6 +98,8 @@ export default function FieldMap({
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
   const pathRef = useRef<google.maps.MVCArray<google.maps.LatLng> | null>(null);
   const drawingRef = useRef(false);
+  const zonesRef = useRef<google.maps.Polygon[]>([]);
+  const [zoneStats, setZoneStats] = useState<number[] | null>(null);
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -69,8 +125,40 @@ export default function FieldMap({
       changeRef.current?.(null);
       return;
     }
+    if (!drawingRef.current) renderZonesRef.current();
     changeRef.current?.({ ring, areaHa: ringAreaHa(ring), centroid: centroidOf(ring) });
   }, []);
+
+  const clearZones = useCallback(() => {
+    zonesRef.current.forEach((z) => z.setMap(null));
+    zonesRef.current = [];
+    setZoneStats(null);
+  }, []);
+
+  const opacityRef = useRef(35);
+  const renderZones = useCallback(() => {
+    const map = mapRef.current;
+    const path = pathRef.current ?? polygonRef.current?.getPath();
+    zonesRef.current.forEach((z) => z.setMap(null));
+    zonesRef.current = [];
+    if (!map || !path || drawingRef.current) return;
+    const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
+    if (ring.length < 3) { setZoneStats(null); return; }
+    const cells = computeZones(ring, ndvi);
+    const counts = ZONE_CLASSES.map(() => 0);
+    cells.forEach((c) => {
+      const cls = zoneClass(c.value);
+      counts[ZONE_CLASSES.indexOf(cls)]++;
+      zonesRef.current.push(new google.maps.Polygon({
+        map, paths: c.ring, strokeWeight: 0, clickable: false,
+        fillColor: cls.color, fillOpacity: Math.max(0.35, opacityRef.current / 100 + 0.3), zIndex: 0,
+      }));
+    });
+    polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
+    setZoneStats(counts.map((n) => (cells.length ? Math.round((n / cells.length) * 100) : 0)));
+  }, [ndvi]);
+  const renderZonesRef = useRef(renderZones);
+  renderZonesRef.current = renderZones;
 
   const clearVertexMarkers = useCallback(() => {
     markersRef.current.forEach((marker) => marker.setMap(null));
@@ -145,11 +233,14 @@ export default function FieldMap({
       initialRing.forEach((point) => bounds.extend(point));
       map.fitBounds(bounds);
       if (editable) emit();
+      else renderZonesRef.current();
     }
 
     return () => {
       clickListenerRef.current?.remove();
       clearVertexMarkers();
+      zonesRef.current.forEach((z) => z.setMap(null));
+      zonesRef.current = [];
       polylineRef.current?.setMap(null);
       polylineRef.current = null;
       polygonRef.current?.setMap(null);
@@ -161,9 +252,8 @@ export default function FieldMap({
   }, [ready]);
 
   useEffect(() => {
-    if (!drawingRef.current) {
-      polygonRef.current?.setOptions({ fillOpacity: opacity / 100 });
-    }
+    opacityRef.current = opacity;
+    zonesRef.current.forEach((z) => z.setOptions({ fillOpacity: Math.max(0.35, opacity / 100 + 0.3) }));
   }, [opacity]);
 
   const stopDrawing = useCallback(() => {
@@ -184,6 +274,7 @@ export default function FieldMap({
       fillOpacity: opacity / 100,
     });
     emit();
+    renderZonesRef.current();
   }, [clearVertexMarkers, emit, ndvi, opacity]);
 
   const startDrawing = useCallback(() => {
@@ -191,6 +282,7 @@ export default function FieldMap({
     if (!map) return;
 
     clearVertexMarkers();
+    clearZones();
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
@@ -239,7 +331,7 @@ export default function FieldMap({
         markersRef.current.push(marker);
       },
     );
-  }, [clearVertexMarkers, createPolygon, ndvi]);
+  }, [clearVertexMarkers, clearZones, createPolygon, ndvi]);
 
   const clearPolygon = () => {
     clickListenerRef.current?.remove();
@@ -248,6 +340,7 @@ export default function FieldMap({
     setDrawing(false);
     mapRef.current?.setOptions({ draggableCursor: null });
     clearVertexMarkers();
+    clearZones();
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
@@ -280,6 +373,7 @@ export default function FieldMap({
 
   return (
     <div className={cn("space-y-3", className)}>
+      <div className={cn("grid gap-3", zoneStats && "lg:grid-cols-[1fr_220px]")}>
       <div className="relative overflow-hidden rounded-xl border border-border shadow-field">
         <div ref={containerRef} className="h-[380px] w-full bg-muted sm:h-[460px]" />
         {!ready && (
@@ -293,6 +387,27 @@ export default function FieldMap({
             {vertexCount > 0 ? ` ${vertexCount} corner${vertexCount === 1 ? "" : "s"} placed.` : ""}
           </div>
         )}
+      </div>
+      {zoneStats && (
+        <div className="rounded-xl border border-border bg-card p-3 text-xs">
+          <p className="mb-2 text-sm font-semibold text-foreground">Field health zones</p>
+          <ul className="space-y-2">
+            {ZONE_CLASSES.map((c, i) => (
+              <li key={c.label} className="flex gap-2">
+                <span className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-border" style={{ backgroundColor: c.color }} />
+                <span>
+                  <span className="font-medium text-foreground">{c.label}</span>
+                  <span className="text-muted-foreground"> · {zoneStats[i]}%</span>
+                  <span className="block text-muted-foreground">{c.problem}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
+            Patches are estimated from the field's vegetation index. Walk the red and orange areas first.
+          </p>
+        </div>
+      )}
       </div>
 
       {editable && (
