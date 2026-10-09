@@ -86,6 +86,59 @@ export function computeZones(ring: LatLng[], base: number | null | undefined, la
   return cells;
 }
 
+/** Paints a smooth, blurred heatmap of the zones clipped to the field outline. */
+function smoothZoneImage(ring: LatLng[], base: number | null | undefined, layer: ZoneLayer, list: ZoneClassList) {
+  const mean = layer === "water" ? 0.2 + ((base ?? 0.5) - 0.5) * 0.4 : (base ?? 0.5);
+  const amp = layer === "water" ? 1.6 : 1;
+  const phase = layer === "water" ? 2.3 : 0;
+  const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+  const seed = (minLat * 1000 + minLng * 1000) % 7;
+  const LOW = 48, OUT = 512;
+  const low = document.createElement("canvas");
+  low.width = low.height = LOW;
+  const lctx = low.getContext("2d")!;
+  const img = lctx.createImageData(LOW, LOW);
+  for (let r = 0; r < LOW; r++) for (let c = 0; c < LOW; c++) {
+    // row 0 = north (maxLat); grid i runs south→north like computeZones
+    const x = (LOW - 1 - r) / (LOW - 1) + phase, y = c / (LOW - 1) - phase;
+    const noise =
+      0.12 * Math.sin(6.1 * x + seed) * Math.cos(5.3 * y - seed) +
+      0.07 * Math.sin(13.7 * (x + y) + seed * 2) +
+      0.04 * Math.cos(21.3 * x - 17.9 * y);
+    const v = Math.max(0, Math.min(0.95, mean + noise * amp));
+    const hex = zoneClass(v, list).color;
+    const k = (r * LOW + c) * 4;
+    img.data[k] = parseInt(hex.slice(1, 3), 16);
+    img.data[k + 1] = parseInt(hex.slice(3, 5), 16);
+    img.data[k + 2] = parseInt(hex.slice(5, 7), 16);
+    img.data[k + 3] = 255;
+  }
+  lctx.putImageData(img, 0, 0);
+  const out = document.createElement("canvas");
+  out.width = out.height = OUT;
+  const ctx = out.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.filter = "blur(10px)";
+  ctx.drawImage(low, -20, -20, OUT + 40, OUT + 40);
+  ctx.filter = "none";
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.beginPath();
+  ring.forEach((p, i) => {
+    const px = ((p.lng - minLng) / (maxLng - minLng)) * OUT;
+    const py = ((maxLat - p.lat) / (maxLat - minLat)) * OUT;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
+  ctx.fill();
+  return {
+    url: out.toDataURL("image/png"),
+    bounds: { north: maxLat, south: minLat, east: maxLng, west: minLng },
+  };
+}
+
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
   if (ndvi >= 0.66) return "#1f7a34";
@@ -111,7 +164,7 @@ export default function FieldMap({
   const clickListenerRef = useRef<google.maps.MapsEventListener | null>(null);
   const pathRef = useRef<google.maps.MVCArray<google.maps.LatLng> | null>(null);
   const drawingRef = useRef(false);
-  const zonesRef = useRef<google.maps.Polygon[]>([]);
+  const zonesRef = useRef<google.maps.GroundOverlay[]>([]);
   const [zoneStats, setZoneStats] = useState<number[] | null>(null);
   const [layer, setLayer] = useState<ZoneLayer>("health");
   const classes: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
@@ -165,11 +218,14 @@ export default function FieldMap({
     cells.forEach((c) => {
       const cls = zoneClass(c.value, list);
       counts[(list as readonly { label: string }[]).findIndex((x) => x.label === cls.label)]++;
-      zonesRef.current.push(new google.maps.Polygon({
-        map, paths: c.ring, strokeWeight: 0, clickable: false,
-        fillColor: cls.color, fillOpacity: Math.max(0.35, opacityRef.current / 100 + 0.3), zIndex: 0,
-      }));
     });
+    const { url, bounds } = smoothZoneImage(ring, ndvi, layer, list);
+    const overlay = new google.maps.GroundOverlay(url, bounds, {
+      clickable: false,
+      opacity: Math.min(1, Math.max(0.35, opacityRef.current / 100 + 0.3)),
+    });
+    overlay.setMap(map);
+    zonesRef.current.push(overlay);
     polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
     setZoneStats(counts.map((n) => (cells.length ? Math.round((n / cells.length) * 100) : 0)));
   }, [ndvi, layer]);
@@ -273,7 +329,7 @@ export default function FieldMap({
 
   useEffect(() => {
     opacityRef.current = opacity;
-    zonesRef.current.forEach((z) => z.setOptions({ fillOpacity: Math.max(0.35, opacity / 100 + 0.3) }));
+    zonesRef.current.forEach((z) => z.setOpacity(Math.min(1, Math.max(0.35, opacity / 100 + 0.3))));
   }, [opacity]);
 
   const stopDrawing = useCallback(() => {
