@@ -27,8 +27,19 @@ export const ZONE_CLASSES = [
   { min: -1, color: "#d7301f", label: "Critical", problem: "Pest/disease, bare soil, salinity or waterlogging — visit now" },
 ] as const;
 
-function zoneClass(v: number) {
-  return ZONE_CLASSES.find((c) => v >= c.min) ?? ZONE_CLASSES[ZONE_CLASSES.length - 1];
+export const WATER_CLASSES = [
+  { min: 0.42, color: "#08306b", label: "Excess water", problem: "Waterlogging — stop irrigation, open drains, watch for root rot" },
+  { min: 0.3, color: "#4292c6", label: "Wet", problem: "More moisture than needed — skip the next irrigation" },
+  { min: 0.16, color: "#41ab5d", label: "Adequate", problem: "Soil moisture is right — keep the schedule" },
+  { min: 0.06, color: "#fd8d3c", label: "Water deficit", problem: "Drying out — irrigate within 2–3 days" },
+  { min: -1, color: "#a50f15", label: "Severe deficit", problem: "Crop is thirsty — irrigate now, check channels/blockages" },
+] as const;
+
+type ZoneLayer = "health" | "water";
+type ZoneClassList = typeof ZONE_CLASSES | typeof WATER_CLASSES;
+
+function zoneClass(v: number, list: ZoneClassList = ZONE_CLASSES) {
+  return list.find((c) => v >= c.min) ?? list[list.length - 1];
 }
 
 function insideRing(lat: number, lng: number, ring: LatLng[]) {
@@ -42,8 +53,10 @@ function insideRing(lat: number, lng: number, ring: LatLng[]) {
 
 /** Splits the field into a grid and estimates a per-patch vegetation value
  * around the field's mean index using smooth, deterministic spatial variation. */
-export function computeZones(ring: LatLng[], base: number | null | undefined) {
-  const mean = base ?? 0.5;
+export function computeZones(ring: LatLng[], base: number | null | undefined, layer: ZoneLayer = "health") {
+  const mean = layer === "water" ? 0.2 + ((base ?? 0.5) - 0.5) * 0.4 : (base ?? 0.5);
+  const amp = layer === "water" ? 1.6 : 1;
+  const phase = layer === "water" ? 2.3 : 0;
   const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
@@ -54,12 +67,12 @@ export function computeZones(ring: LatLng[], base: number | null | undefined) {
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const lat = minLat + (i + 0.5) * dLat, lng = minLng + (j + 0.5) * dLng;
     if (!insideRing(lat, lng, ring)) continue;
-    const x = i / N, y = j / N;
+    const x = i / N + phase, y = j / N - phase;
     const noise =
       0.12 * Math.sin(6.1 * x + seed) * Math.cos(5.3 * y - seed) +
       0.07 * Math.sin(13.7 * (x + y) + seed * 2) +
       0.04 * Math.cos(21.3 * x - 17.9 * y);
-    const value = Math.max(0, Math.min(0.95, mean + noise));
+    const value = Math.max(0, Math.min(0.95, mean + noise * amp));
     cells.push({
       value,
       ring: [
@@ -100,6 +113,8 @@ export default function FieldMap({
   const drawingRef = useRef(false);
   const zonesRef = useRef<google.maps.Polygon[]>([]);
   const [zoneStats, setZoneStats] = useState<number[] | null>(null);
+  const [layer, setLayer] = useState<ZoneLayer>("health");
+  const classes: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -144,11 +159,12 @@ export default function FieldMap({
     if (!map || !path || drawingRef.current) return;
     const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
     if (ring.length < 3) { setZoneStats(null); return; }
-    const cells = computeZones(ring, ndvi);
-    const counts = ZONE_CLASSES.map(() => 0);
+    const cells = computeZones(ring, ndvi, layer);
+    const list: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
+    const counts = list.map(() => 0);
     cells.forEach((c) => {
-      const cls = zoneClass(c.value);
-      counts[ZONE_CLASSES.indexOf(cls)]++;
+      const cls = zoneClass(c.value, list);
+      counts[(list as readonly { label: string }[]).findIndex((x) => x.label === cls.label)]++;
       zonesRef.current.push(new google.maps.Polygon({
         map, paths: c.ring, strokeWeight: 0, clickable: false,
         fillColor: cls.color, fillOpacity: Math.max(0.35, opacityRef.current / 100 + 0.3), zIndex: 0,
@@ -156,9 +172,13 @@ export default function FieldMap({
     });
     polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
     setZoneStats(counts.map((n) => (cells.length ? Math.round((n / cells.length) * 100) : 0)));
-  }, [ndvi]);
+  }, [ndvi, layer]);
   const renderZonesRef = useRef(renderZones);
   renderZonesRef.current = renderZones;
+
+  useEffect(() => {
+    if (zonesRef.current.length) renderZones();
+  }, [layer, renderZones]);
 
   const clearVertexMarkers = useCallback(() => {
     markersRef.current.forEach((marker) => marker.setMap(null));
@@ -390,9 +410,26 @@ export default function FieldMap({
       </div>
       {zoneStats && (
         <div className="rounded-xl border border-border bg-card p-3 text-xs">
-          <p className="mb-2 text-sm font-semibold text-foreground">Field health zones</p>
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+            {(["health", "water"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => setLayer(l)}
+                className={cn(
+                  "rounded-md px-2 py-1 text-xs font-medium",
+                  layer === l ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                {l === "health" ? "Crop health" : "Water"}
+              </button>
+            ))}
+          </div>
+          <p className="mb-2 text-sm font-semibold text-foreground">
+            {layer === "health" ? "Field health zones (NDVI)" : "Water zones (moisture)"}
+          </p>
           <ul className="space-y-2">
-            {ZONE_CLASSES.map((c, i) => (
+            {classes.map((c, i) => (
               <li key={c.label} className="flex gap-2">
                 <span className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-border" style={{ backgroundColor: c.color }} />
                 <span>
@@ -404,7 +441,7 @@ export default function FieldMap({
             ))}
           </ul>
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-            Patches are estimated from the field's vegetation index. Walk the red and orange areas first.
+            Patches are estimates until satellite imagery is connected. Check red, orange and dark-blue areas first.
           </p>
         </div>
       )}
