@@ -3,7 +3,9 @@ import { useGoogleMaps } from "@/hooks/useGoogleMaps";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Pencil, Trash2, Crosshair, Check } from "lucide-react";
+import { Pencil, Trash2, Crosshair, Check, Search, Loader2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { searchPlaces, type PlaceHit } from "@/lib/places.functions";
 import { centroidOf, ringAreaHa, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
@@ -173,6 +175,36 @@ export default function FieldMap({
 
 
   const [opacity, setOpacity] = useState(35);
+  const runSearch = useServerFn(searchPlaces);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PlaceHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  const doSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim().length < 2) return;
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const c = mapRef.current?.getCenter();
+      const res = await runSearch({ data: { query: query.trim(), lat: c?.lat(), lng: c?.lng() } });
+      setHits(res);
+      if (!res.length) setSearchError("No places found");
+      else if (res.length === 1) goTo(res[0]);
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : "Search failed");
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const goTo = (hit: PlaceHit) => {
+    mapRef.current?.setCenter({ lat: hit.lat, lng: hit.lng });
+    mapRef.current?.setZoom(16);
+    setHits([]);
+    setQuery(hit.name);
+  };
   const [drawing, setDrawing] = useState(false);
   const [vertexCount, setVertexCount] = useState(initialRing?.length ?? 0);
 
@@ -457,8 +489,36 @@ export default function FieldMap({
             Loading satellite map…
           </div>
         )}
+        {editable && (
+          <form onSubmit={doSearch} className="absolute left-3 top-3 z-10 w-[min(320px,calc(100%-6rem))]">
+            <div className="flex items-center gap-1 rounded-lg bg-card/95 p-1 shadow-field">
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search village, city or area…"
+                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              />
+              <Button type="submit" size="icon" variant="ghost" className="size-8" disabled={searching} aria-label="Search">
+                {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+              </Button>
+            </div>
+            {(hits.length > 1 || searchError) && (
+              <ul className="mt-1 overflow-hidden rounded-lg bg-card shadow-field">
+                {searchError && <li className="px-3 py-2 text-xs text-muted-foreground">{searchError}</li>}
+                {hits.length > 1 && hits.map((h, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => goTo(h)} className="w-full px-3 py-2 text-left hover:bg-muted">
+                      <span className="block text-sm text-foreground">{h.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{h.address}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </form>
+        )}
         {editable && drawing && (
-          <div className="pointer-events-none absolute inset-x-3 top-3 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-field">
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-lg bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-field">
             Tap each corner of the field, then press <span className="font-semibold text-foreground">Finish</span>.
             {vertexCount > 0 ? ` ${vertexCount} corner${vertexCount === 1 ? "" : "s"} placed.` : ""}
           </div>
