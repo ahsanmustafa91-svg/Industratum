@@ -21,12 +21,9 @@ export const searchPlaces = createServerFn({ method: "POST" })
     const lovableKey = process.env.LOVABLE_API_KEY;
     const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
     if (!lovableKey || !mapsKey) throw new Error("Map search is not configured.");
-    const body: Record<string, unknown> = { textQuery: data.query, maxResultCount: 6 };
-    if (data.lat != null && data.lng != null) {
-      body.locationBias = {
-        circle: { center: { latitude: data.lat, longitude: data.lng }, radius: 50000 },
-      };
-    }
+    // Prefer Pakistan results without restricting to the current map view,
+    // which previously pulled results toward wherever the map was showing.
+    const body: Record<string, unknown> = { textQuery: data.query, maxResultCount: 8, regionCode: "PK" };
     const res = await fetch(`${GATEWAY_URL}/places/v1/places:searchText`, {
       method: "POST",
       headers: {

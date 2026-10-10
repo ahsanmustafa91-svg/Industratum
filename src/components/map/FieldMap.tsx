@@ -18,7 +18,7 @@ export type FieldMapProps = {
   onChange?: (payload: { ring: LatLng[]; areaHa: number; centroid: LatLng } | null) => void;
 };
 
-const DEFAULT_CENTER: LatLng = { lat: 41.878, lng: -93.0977 };
+const DEFAULT_CENTER: LatLng = { lat: 27.5, lng: 68.5 };
 const DRAWING_COLOR = "#ffe600";
 
 export const ZONE_CLASSES = [
@@ -191,7 +191,7 @@ export default function FieldMap({
       const res = await runSearch({ data: { query: query.trim(), lat: c?.lat(), lng: c?.lng() } });
       setHits(res);
       if (!res.length) setSearchError("No places found");
-      else if (res.length === 1) goTo(res[0]);
+      else goTo(res[0], true);
     } catch (err) {
       setSearchError(err instanceof Error ? err.message : "Search failed");
     } finally {
@@ -199,11 +199,13 @@ export default function FieldMap({
     }
   };
 
-  const goTo = (hit: PlaceHit) => {
+  const goTo = (hit: PlaceHit, keepList = false) => {
     mapRef.current?.setCenter({ lat: hit.lat, lng: hit.lng });
     mapRef.current?.setZoom(16);
-    setHits([]);
-    setQuery(hit.name);
+    if (!keepList) {
+      setHits([]);
+      setQuery(hit.name);
+    }
   };
   const [drawing, setDrawing] = useState(false);
   const [vertexCount, setVertexCount] = useState(initialRing?.length ?? 0);
@@ -325,7 +327,7 @@ export default function FieldMap({
     const start = center ?? (initialRing?.length ? centroidOf(initialRing) : DEFAULT_CENTER);
     const map = new google.maps.Map(containerRef.current, {
       center: start,
-      zoom: initialRing?.length ? 16 : 12,
+      zoom: initialRing?.length ? 16 : 7,
       mapTypeId: "hybrid",
       mapTypeControl: true,
       streetViewControl: false,
