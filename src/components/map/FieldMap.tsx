@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Pencil, Trash2, Crosshair, Check, Search, Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { searchPlaces, type PlaceHit } from "@/lib/places.functions";
+import { getSatelliteScene, type SatelliteScene } from "@/lib/satellite.functions";
 import { centroidOf, ringAreaHa, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
@@ -141,6 +142,58 @@ function smoothZoneImage(ring: LatLng[], base: number | null | undefined, layer:
   };
 }
 
+/** Colours a real Sentinel-2 scene (R=NDVI, G=NDMI encoded) by zone class. */
+async function satelliteZoneImage(scene: SatelliteScene, ring: LatLng[], layer: ZoneLayer, list: ZoneClassList) {
+  const img = new Image();
+  img.src = scene.image;
+  await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const src = document.createElement("canvas");
+  src.width = w; src.height = h;
+  const sctx = src.getContext("2d", { willReadFrequently: true })!;
+  sctx.drawImage(img, 0, 0);
+  const data = sctx.getImageData(0, 0, w, h);
+  const counts = list.map(() => 0);
+  let total = 0;
+  for (let k = 0; k < data.data.length; k += 4) {
+    if (data.data[k + 3] < 128) { data.data[k + 3] = 0; continue; }
+    const v = (data.data[k + (layer === "water" ? 1 : 0)] / 127.5) - 1;
+    const idx = list.findIndex((c) => v >= c.min);
+    const cls = list[idx < 0 ? list.length - 1 : idx];
+    counts[idx < 0 ? list.length - 1 : idx]++;
+    total++;
+    data.data[k] = parseInt(cls.color.slice(1, 3), 16);
+    data.data[k + 1] = parseInt(cls.color.slice(3, 5), 16);
+    data.data[k + 2] = parseInt(cls.color.slice(5, 7), 16);
+    data.data[k + 3] = 255;
+  }
+  sctx.putImageData(data, 0, 0);
+  const OUT = 512;
+  const b = scene.bounds;
+  const out = document.createElement("canvas");
+  out.width = out.height = OUT;
+  const ctx = out.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.filter = `blur(${Math.max(2, Math.round(OUT / Math.max(w, h) / 2))}px)`;
+  ctx.drawImage(src, 0, 0, OUT, OUT);
+  ctx.filter = "none";
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.beginPath();
+  ring.forEach((p, i) => {
+    const px = ((p.lng - b.west) / (b.east - b.west)) * OUT;
+    const py = ((b.north - p.lat) / (b.north - b.south)) * OUT;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
+  ctx.fill();
+  return {
+    url: out.toDataURL("image/png"),
+    stats: counts.map((n) => (total ? Math.round((n / total) * 100) : 0)),
+  };
+}
+
+
 function ndviColor(ndvi: number | null | undefined) {
   if (ndvi == null) return "#4c8c3f";
   if (ndvi >= 0.66) return "#1f7a34";
@@ -238,6 +291,12 @@ export default function FieldMap({
   }, []);
 
   const opacityRef = useRef(35);
+  const fetchScene = useServerFn(getSatelliteScene);
+  const sceneRef = useRef<{ key: string; scene: SatelliteScene | null } | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const [sat, setSat] = useState<{ status: "idle" | "loading" | "ok" | "none" | "error"; date?: string; cloud?: number | null; msg?: string }>({ status: "idle" });
+  const renderSeq = useRef(0);
+
   const renderZones = useCallback(() => {
     const map = mapRef.current;
     const path = pathRef.current ?? polygonRef.current?.getPath();
@@ -246,23 +305,54 @@ export default function FieldMap({
     if (!map || !path || drawingRef.current) return;
     const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
     if (ring.length < 3) { setZoneStats(null); return; }
-    const cells = computeZones(ring, ndvi, layer);
     const list: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
+    const key = ring.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join("|");
+    const seq = ++renderSeq.current;
+    const place = (url: string, bounds: google.maps.LatLngBoundsLiteral, stats: number[]) => {
+      if (seq !== renderSeq.current) return;
+      zonesRef.current.forEach((z) => z.setMap(null));
+      const overlay = new google.maps.GroundOverlay(url, bounds, {
+        clickable: false,
+        opacity: Math.min(1, Math.max(0.35, opacityRef.current / 100 + 0.3)),
+      });
+      overlay.setMap(map);
+      zonesRef.current = [overlay];
+      polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
+      setZoneStats(stats);
+    };
+
+    const real = sceneRef.current?.key === key ? sceneRef.current.scene : null;
+    if (real) {
+      satelliteZoneImage(real, ring, layer, list)
+        .then((r) => place(r.url, real.bounds, r.stats))
+        .catch((e) => console.error("[satellite] render failed", e));
+      return;
+    }
+
+    const cells = computeZones(ring, ndvi, layer);
     const counts = list.map(() => 0);
     cells.forEach((c) => {
       const cls = zoneClass(c.value, list);
       counts[(list as readonly { label: string }[]).findIndex((x) => x.label === cls.label)]++;
     });
     const { url, bounds } = smoothZoneImage(ring, ndvi, layer, list);
-    const overlay = new google.maps.GroundOverlay(url, bounds, {
-      clickable: false,
-      opacity: Math.min(1, Math.max(0.35, opacityRef.current / 100 + 0.3)),
-    });
-    overlay.setMap(map);
-    zonesRef.current.push(overlay);
-    polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
-    setZoneStats(counts.map((n) => (cells.length ? Math.round((n / cells.length) * 100) : 0)));
-  }, [ndvi, layer]);
+    place(url, bounds, counts.map((n) => (cells.length ? Math.round((n / cells.length) * 100) : 0)));
+
+    if (sceneRef.current?.key !== key && pendingRef.current !== key) {
+      pendingRef.current = key;
+      setSat({ status: "loading" });
+      fetchScene({ data: { ring } })
+        .then((scene) => {
+          sceneRef.current = { key, scene };
+          setSat(scene ? { status: "ok", date: scene.date, cloud: scene.cloudCover } : { status: "none" });
+          if (scene) renderZonesRef.current();
+        })
+        .catch((e: unknown) => {
+          setSat({ status: "error", msg: e instanceof Error ? e.message : "Satellite unavailable" });
+        })
+        .finally(() => { if (pendingRef.current === key) pendingRef.current = null; });
+    }
+  }, [ndvi, layer, fetchScene]);
   const renderZonesRef = useRef(renderZones);
   renderZonesRef.current = renderZones;
 
@@ -559,7 +649,15 @@ export default function FieldMap({
             ))}
           </ul>
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-            Patches are estimates until satellite imagery is connected. Check red, orange and dark-blue areas first.
+            {sat.status === "ok" && sceneRef.current?.scene
+              ? `Measured from Sentinel-2 satellite image of ${sat.date}${sat.cloud != null ? ` (${sat.cloud}% cloud)` : ""}. ~10 m per patch.`
+              : sat.status === "loading"
+                ? "Loading latest satellite image… showing an estimate for now."
+                : sat.status === "none"
+                  ? "No clear satellite image in the last 45 days (clouds). Showing an estimate."
+                  : sat.status === "error"
+                    ? `Satellite unavailable: ${sat.msg}. Showing an estimate.`
+                    : "Showing an estimate."}
           </p>
         </div>
       )}
