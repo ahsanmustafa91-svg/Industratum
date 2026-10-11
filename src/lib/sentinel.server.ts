@@ -25,12 +25,15 @@ async function getToken() {
 }
 
 const EVALSCRIPT = `//VERSION=3
-function setup(){return{input:[{bands:["B04","B08","B11","SCL","dataMask"]}],output:{bands:4,sampleType:"UINT8"}};}
+function setup(){return{input:[{bands:["B02","B03","B04","B05","B08","B11","SCL","dataMask"]}],output:{bands:4,sampleType:"UINT8"}};}
 function evaluatePixel(s){
   var ndvi=(s.B08-s.B04)/(s.B08+s.B04+1e-6);
   var ndmi=(s.B08-s.B11)/(s.B08+s.B11+1e-6);
+  var ndre=(s.B08-s.B05)/(s.B08+s.B05+1e-6);
+  var bright=(s.B02+s.B03+s.B04+s.B11)/4;
+  var som=Math.max(0,Math.min(1,1-bright/0.32));
   var cloud=s.SCL==3||s.SCL==8||s.SCL==9||s.SCL==10;
-  return [(ndvi+1)*127.5,(ndmi+1)*127.5,0,(s.dataMask&&!cloud)?255:0];
+  return [(ndvi+1)*127.5,(ndmi+1)*127.5,(ndre+1)*127.5,(s.dataMask&&!cloud)?128+som*127:0];
 }`;
 
 function toBase64(buf: ArrayBuffer) {
