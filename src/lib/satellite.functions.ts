@@ -10,7 +10,7 @@ const ringSchema = z
 export type SatelliteScene = {
   date: string;
   cloudCover: number | null;
-  image: string; // data URL: R = NDVI, G = NDMI (both scaled -1..1 → 0..255), A = valid
+  image: string; // data URL: R = NDVI, G = NDMI, B = NDRE (scaled -1..1 → 0..255), A = 0 invalid else 128 + SOM proxy*127
   bounds: { north: number; south: number; east: number; west: number };
 };
 

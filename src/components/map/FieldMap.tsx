@@ -38,8 +38,44 @@ export const WATER_CLASSES = [
   { min: -1, color: "#a50f15", label: "Severe deficit", problem: "Crop is thirsty — irrigate now, check channels/blockages" },
 ] as const;
 
-type ZoneLayer = "health" | "water";
-type ZoneClassList = typeof ZONE_CLASSES | typeof WATER_CLASSES;
+export const NUTRIENT_CLASSES = [
+  { min: 0.4, color: "#1a7f37", label: "Well fed", problem: "Nitrogen & nutrients sufficient — no extra fertilizer" },
+  { min: 0.3, color: "#a1d76a", label: "Adequate", problem: "Nutrients OK — follow normal fertilizer plan" },
+  { min: 0.22, color: "#f2d630", label: "Mild deficiency", problem: "Early nitrogen shortage — plan a urea top-dress" },
+  { min: 0.15, color: "#f08a24", label: "Deficient", problem: "Nitrogen/nutrient deficient — apply urea/DAP + micronutrients soon" },
+  { min: -1, color: "#c51b7d", label: "Severe deficiency", problem: "Very low nutrients or bare/weak patch — fertilize & check soil test" },
+] as const;
+
+export const SOM_CLASSES = [
+  { min: 0.7, color: "#3b2314", label: "High SOM", problem: "Rich, dark soil — good fertility and water holding" },
+  { min: 0.55, color: "#7a4a24", label: "Good", problem: "Healthy organic matter — keep adding crop residue" },
+  { min: 0.4, color: "#b5813f", label: "Medium", problem: "Average — add farmyard manure / compost" },
+  { min: 0.25, color: "#ddb878", label: "Low", problem: "Low organic matter — add manure, green manure, avoid burning residue" },
+  { min: -1, color: "#f4e6c4", label: "Very low", problem: "Poor/sandy or saline soil — heavy manure, gypsum if saline, soil test" },
+] as const;
+
+type ZoneLayer = "health" | "water" | "nutrient" | "som";
+type ZoneClassList = typeof ZONE_CLASSES | typeof WATER_CLASSES | typeof NUTRIENT_CLASSES | typeof SOM_CLASSES;
+
+const LAYER_CLASSES: Record<ZoneLayer, ZoneClassList> = {
+  health: ZONE_CLASSES, water: WATER_CLASSES, nutrient: NUTRIENT_CLASSES, som: SOM_CLASSES,
+};
+const LAYER_TABS: Record<ZoneLayer, { tab: string; title: string }> = {
+  health: { tab: "Crop health", title: "Field health zones (NDVI)" },
+  water: { tab: "Water", title: "Water zones (moisture)" },
+  nutrient: { tab: "Nutrients", title: "Plant nutrient zones (NDRE / nitrogen)" },
+  som: { tab: "Soil organic", title: "Soil organic matter zones (SOM)" },
+};
+
+function layerParams(layer: ZoneLayer, base: number | null | undefined) {
+  const b = base ?? 0.5;
+  switch (layer) {
+    case "water": return { mean: 0.2 + (b - 0.5) * 0.4, amp: 1.6, phase: 2.3 };
+    case "nutrient": return { mean: 0.08 + b * 0.4, amp: 1.2, phase: 4.1 };
+    case "som": return { mean: 0.3 + b * 0.35, amp: 1.8, phase: 6.7 };
+    default: return { mean: b, amp: 1, phase: 0 };
+  }
+}
 
 function zoneClass(v: number, list: ZoneClassList = ZONE_CLASSES) {
   return list.find((c) => v >= c.min) ?? list[list.length - 1];
@@ -57,9 +93,7 @@ function insideRing(lat: number, lng: number, ring: LatLng[]) {
 /** Splits the field into a grid and estimates a per-patch vegetation value
  * around the field's mean index using smooth, deterministic spatial variation. */
 export function computeZones(ring: LatLng[], base: number | null | undefined, layer: ZoneLayer = "health") {
-  const mean = layer === "water" ? 0.2 + ((base ?? 0.5) - 0.5) * 0.4 : (base ?? 0.5);
-  const amp = layer === "water" ? 1.6 : 1;
-  const phase = layer === "water" ? 2.3 : 0;
+  const { mean, amp, phase } = layerParams(layer, base);
   const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
@@ -91,9 +125,7 @@ export function computeZones(ring: LatLng[], base: number | null | undefined, la
 
 /** Paints a smooth, blurred heatmap of the zones clipped to the field outline. */
 function smoothZoneImage(ring: LatLng[], base: number | null | undefined, layer: ZoneLayer, list: ZoneClassList) {
-  const mean = layer === "water" ? 0.2 + ((base ?? 0.5) - 0.5) * 0.4 : (base ?? 0.5);
-  const amp = layer === "water" ? 1.6 : 1;
-  const phase = layer === "water" ? 2.3 : 0;
+  const { mean, amp, phase } = layerParams(layer, base);
   const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
@@ -157,7 +189,9 @@ async function satelliteZoneImage(scene: SatelliteScene, ring: LatLng[], layer: 
   let total = 0;
   for (let k = 0; k < data.data.length; k += 4) {
     if (data.data[k + 3] < 128) { data.data[k + 3] = 0; continue; }
-    const v = (data.data[k + (layer === "water" ? 1 : 0)] / 127.5) - 1;
+    const v = layer === "som"
+      ? (data.data[k + 3] - 128) / 127
+      : (data.data[k + (layer === "water" ? 1 : layer === "nutrient" ? 2 : 0)] / 127.5) - 1;
     const idx = list.findIndex((c) => v >= c.min);
     const cls = list[idx < 0 ? list.length - 1 : idx];
     counts[idx < 0 ? list.length - 1 : idx]++;
@@ -222,7 +256,7 @@ export default function FieldMap({
   const zonesRef = useRef<google.maps.GroundOverlay[]>([]);
   const [zoneStats, setZoneStats] = useState<number[] | null>(null);
   const [layer, setLayer] = useState<ZoneLayer>("health");
-  const classes: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
+  const classes: ZoneClassList = LAYER_CLASSES[layer];
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
 
@@ -305,7 +339,7 @@ export default function FieldMap({
     if (!map || !path || drawingRef.current) return;
     const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
     if (ring.length < 3) { setZoneStats(null); return; }
-    const list: ZoneClassList = layer === "water" ? WATER_CLASSES : ZONE_CLASSES;
+    const list: ZoneClassList = LAYER_CLASSES[layer];
     const key = ring.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join("|");
     const seq = ++renderSeq.current;
     const place = (url: string, bounds: google.maps.LatLngBoundsLiteral, stats: number[]) => {
@@ -618,8 +652,8 @@ export default function FieldMap({
       </div>
       {zoneStats && (
         <div className="rounded-xl border border-border bg-card p-3 text-xs">
-          <div className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-            {(["health", "water"] as const).map((l) => (
+          <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg bg-muted p-1">
+            {(["health", "water", "nutrient", "som"] as const).map((l) => (
               <button
                 key={l}
                 type="button"
@@ -629,12 +663,12 @@ export default function FieldMap({
                   layer === l ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
-                {l === "health" ? "Crop health" : "Water"}
+                {LAYER_TABS[l].tab}
               </button>
             ))}
           </div>
           <p className="mb-2 text-sm font-semibold text-foreground">
-            {layer === "health" ? "Field health zones (NDVI)" : "Water zones (moisture)"}
+            {LAYER_TABS[layer].title}
           </p>
           <ul className="space-y-2">
             {classes.map((c, i) => (
