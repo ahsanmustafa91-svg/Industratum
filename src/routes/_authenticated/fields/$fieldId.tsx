@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { deleteField, getField, saveFieldPolygon } from "@/lib/farm.functions";
 import { computeFieldIndices, getFieldIndexHistory, getWeatherForField } from "@/lib/agro.functions";
+import { getSatelliteTrend } from "@/lib/satellite.functions";
 import { INDEX_LABELS, ndviHealth } from "@/lib/crops";
 import { formatHa, geoJSONToRing, ringToGeoJSON, type LatLng } from "@/lib/geo";
 
@@ -55,6 +56,7 @@ function FieldDetailPage() {
   const runIndices = useServerFn(computeFieldIndices);
   const savePolygon = useServerFn(saveFieldPolygon);
   const removeField = useServerFn(deleteField);
+  const fetchSatTrend = useServerFn(getSatelliteTrend);
 
   const [shape, setShape] = useState<{ ring: LatLng[]; areaHa: number; centroid: LatLng } | null>(null);
 
@@ -78,11 +80,22 @@ function FieldDetailPage() {
     : field?.field_polygons;
   const ring = polygonRow?.geojson ? geoJSONToRing(polygonRow.geojson) : [];
 
-  const rows = historyQuery.data ?? [];
+  const satTrendQuery = useQuery({
+    queryKey: ["sat-trend", fieldId, ring.length, ring[0]?.lat, ring[0]?.lng],
+    queryFn: () => fetchSatTrend({ data: { ring, days: 120 } }),
+    enabled: ring.length >= 3,
+    retry: false,
+    staleTime: 6 * 3600 * 1000,
+  });
+  const satRows = satTrendQuery.data ?? [];
+  const usingSatellite = satRows.length > 0;
+  const rows = usingSatellite ? satRows : (historyQuery.data ?? []);
+  const sortedRows = [...rows].sort((a, b) => a.captured_on.localeCompare(b.captured_on));
   const latestByType = new Map<string, number>();
-  for (const row of rows) {
+  for (const row of sortedRows) {
     latestByType.set(row.index_type, Number(row.value));
   }
+  const latestDate = sortedRows.at(-1)?.captured_on;
   const ndvi = latestByType.get("NDVI") ?? null;
 
   const refresh = useMutation({
@@ -243,12 +256,21 @@ function FieldDetailPage() {
           <Card className="surface-card border-0">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Index history (120 days)</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                {satTrendQuery.isLoading
+                  ? "Loading live Sentinel-2 readings…"
+                  : usingSatellite
+                    ? `Measured from Sentinel-2 · clear passes only · latest ${latestDate}`
+                    : satTrendQuery.error
+                      ? `Satellite unavailable (${(satTrendQuery.error as Error).message}) — showing estimates.`
+                      : "No clear satellite pass yet — showing estimates."}
+              </p>
             </CardHeader>
             <CardContent>
-              {historyQuery.isLoading ? (
+              {historyQuery.isLoading || satTrendQuery.isLoading ? (
                 <Skeleton className="h-[260px] w-full" />
               ) : (
-                <IndexTrendChart rows={rows} />
+                <IndexTrendChart rows={rows} visible={["NDVI", "EVI", "SAVI", "NDRE", "GNDVI"]} />
               )}
             </CardContent>
           </Card>
