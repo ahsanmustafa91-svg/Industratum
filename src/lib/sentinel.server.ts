@@ -116,3 +116,71 @@ export async function fetchLatestScene(ring: LatLng[]): Promise<SatelliteScene |
   const image = `data:image/png;base64,${toBase64(await procRes.arrayBuffer())}`;
   return { date: day, cloudCover: Math.round(pick.cc), image, bounds };
 }
+
+const STATS_EVALSCRIPT = `//VERSION=3
+function setup(){return{input:[{bands:["B02","B03","B04","B05","B08","SCL","dataMask"]}],output:[{id:"idx",bands:5,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]};}
+function evaluatePixel(s){
+  var ndvi=(s.B08-s.B04)/(s.B08+s.B04+1e-6);
+  var evi=2.5*(s.B08-s.B04)/(s.B08+6*s.B04-7.5*s.B02+1);
+  var savi=1.5*(s.B08-s.B04)/(s.B08+s.B04+0.5);
+  var ndre=(s.B08-s.B05)/(s.B08+s.B05+1e-6);
+  var gndvi=(s.B08-s.B03)/(s.B08+s.B03+1e-6);
+  var cloud=s.SCL==3||s.SCL==8||s.SCL==9||s.SCL==10||s.SCL==11;
+  var ok=s.dataMask&&!cloud&&isFinite(evi);
+  return {idx:[ndvi,evi,savi,ndre,gndvi],dataMask:[ok?1:0]};
+}`;
+
+export type SatelliteTrendRow = { captured_on: string; index_type: string; value: number };
+
+export async function fetchIndexTrend(ring: LatLng[], days: number): Promise<SatelliteTrendRow[]> {
+  const token = await getToken();
+  const coords = ring.map((p) => [p.lng, p.lat]);
+  coords.push(coords[0]);
+  const end = new Date();
+  const start = new Date(end.getTime() - days * 86400000);
+  const res = await fetch(`${BASE}/api/v1/statistics`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      input: {
+        bounds: {
+          geometry: { type: "Polygon", coordinates: [coords] },
+          properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" },
+        },
+        data: [{ type: "sentinel-2-l2a", dataFilter: { maxCloudCoverage: 80 } }],
+      },
+      aggregation: {
+        timeRange: { from: start.toISOString(), to: end.toISOString() },
+        aggregationInterval: { of: "P1D" },
+        evalscript: STATS_EVALSCRIPT,
+        resx: 0.0001,
+        resy: 0.0001,
+      },
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    console.error(`[sentinel] statistics failed [${res.status}]: ${body}`);
+    throw new Error(`Satellite trend failed [${res.status}]`);
+  }
+  type Stat = { mean?: number | string; sampleCount?: number; noDataCount?: number };
+  const json = (await res.json()) as {
+    data?: Array<{ interval: { from: string }; outputs?: { idx?: { bands?: Record<string, { stats?: Stat }> } } }>;
+  };
+  const names = ["NDVI", "EVI", "SAVI", "NDRE", "GNDVI"];
+  const rows: SatelliteTrendRow[] = [];
+  for (const item of json.data ?? []) {
+    const bands = item.outputs?.idx?.bands;
+    if (!bands) continue;
+    const b0 = bands.B0?.stats;
+    const total = b0?.sampleCount ?? 0;
+    const valid = total - (b0?.noDataCount ?? 0);
+    if (!total || valid / total < 0.6) continue; // skip cloudy/partial days
+    const date = item.interval.from.slice(0, 10);
+    names.forEach((name, i) => {
+      const mean = Number(bands[`B${i}`]?.stats?.mean);
+      if (Number.isFinite(mean)) rows.push({ captured_on: date, index_type: name, value: Math.round(mean * 1000) / 1000 });
+    });
+  }
+  return rows;
+}
