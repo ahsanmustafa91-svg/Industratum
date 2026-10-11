@@ -22,3 +22,14 @@ export const getSatelliteScene = createServerFn({ method: "POST" })
     const { fetchLatestScene } = await import("./sentinel.server");
     return fetchLatestScene(data.ring);
   });
+
+/** Real per-pass mean indices over the field from Sentinel-2 (cloud-masked). */
+export const getSatelliteTrend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ ring: ringSchema, days: z.number().int().min(10).max(365).default(120) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { fetchIndexTrend } = await import("./sentinel.server");
+    return fetchIndexTrend(data.ring, data.days);
+  });
