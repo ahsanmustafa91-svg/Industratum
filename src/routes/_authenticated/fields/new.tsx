@@ -29,9 +29,9 @@ const FieldMap = lazy(() => import("@/components/map/FieldMap"));
 export const Route = createFileRoute("/_authenticated/fields/new")({
   head: () => ({
     meta: [
-      { title: "Add a field — TerraSense" },
+      { title: "Add a field — Industratum Global" },
       { name: "description", content: "Draw a field boundary on the satellite map and save crop, soil and planting details." },
-      { property: "og:title", content: "Add a field — TerraSense" },
+      { property: "og:title", content: "Add a field — Industratum Global" },
       { property: "og:description", content: "Draw a field boundary on the satellite map and save crop details." },
     ],
   }),

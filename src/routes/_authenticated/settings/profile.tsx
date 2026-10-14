@@ -22,9 +22,9 @@ import { getProfile, updateProfile } from "@/lib/farm.functions";
 export const Route = createFileRoute("/_authenticated/settings/profile")({
   head: () => ({
     meta: [
-      { title: "Profile settings — TerraSense" },
+      { title: "Profile settings — Industratum Global" },
       { name: "description", content: "Update your name, farm name and preferred measurement units." },
-      { property: "og:title", content: "Profile settings — TerraSense" },
+      { property: "og:title", content: "Profile settings — Industratum Global" },
       { property: "og:description", content: "Update your name, farm name and preferred measurement units." },
     ],
   }),

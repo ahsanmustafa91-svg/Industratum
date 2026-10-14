@@ -15,9 +15,9 @@ import { formatHa } from "@/lib/geo";
 export const Route = createFileRoute("/_authenticated/fields/")({
   head: () => ({
     meta: [
-      { title: "Fields — TerraSense" },
+      { title: "Fields — Industratum Global" },
       { name: "description", content: "Every mapped field with crop, area and latest vegetation index reading." },
-      { property: "og:title", content: "Fields — TerraSense" },
+      { property: "og:title", content: "Fields — Industratum Global" },
       { property: "og:description", content: "Every mapped field with crop, area and latest vegetation index reading." },
     ],
   }),
@@ -56,7 +56,7 @@ function FieldsPage() {
             <Sprout className="mx-auto size-7 text-muted-foreground" />
             <p className="mt-3 font-display text-lg font-semibold">No fields yet</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Draw a boundary on the satellite map and TerraSense handles area, weather and indices.
+              Draw a boundary on the satellite map and Industratum Global handles area, weather and indices.
             </p>
             <Button className="mt-4" asChild>
               <Link to="/fields/new">Add your first field</Link>

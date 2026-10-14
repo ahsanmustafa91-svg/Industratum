@@ -1,6 +1,6 @@
 {
-  "name": "TerraSense — Crop Intelligence",
-  "short_name": "TerraSense",
+  "name": "Industratum Global — Crop Intelligence",
+  "short_name": "Industratum Global",
   "description": "Map fields, track vegetation indices and weather, and get AI agronomy advice — works offline in the field.",
   "start_url": "/dashboard",
   "scope": "/",

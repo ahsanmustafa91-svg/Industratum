@@ -22,9 +22,9 @@ import { formatHa } from "@/lib/geo";
 export const Route = createFileRoute("/_authenticated/analytics")({
   head: () => ({
     meta: [
-      { title: "Analytics — TerraSense" },
+      { title: "Analytics — Industratum Global" },
       { name: "description", content: "Compare vegetation index trends across fields and spot stress before it costs yield." },
-      { property: "og:title", content: "Analytics — TerraSense" },
+      { property: "og:title", content: "Analytics — Industratum Global" },
       { property: "og:description", content: "Compare vegetation index trends across fields over the season." },
     ],
   }),

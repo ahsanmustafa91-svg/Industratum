@@ -36,9 +36,9 @@ const FieldMap = lazy(() => import("@/components/map/FieldMap"));
 export const Route = createFileRoute("/_authenticated/fields/$fieldId")({
   head: () => ({
     meta: [
-      { title: "Field detail — TerraSense" },
+      { title: "Field detail — Industratum Global" },
       { name: "description", content: "Field boundary, vegetation index trends, weather and AI agronomy advice for a single field." },
-      { property: "og:title", content: "Field detail — TerraSense" },
+      { property: "og:title", content: "Field detail — Industratum Global" },
       { property: "og:description", content: "Boundary, index trends, weather and AI agronomy advice for this field." },
     ],
   }),
