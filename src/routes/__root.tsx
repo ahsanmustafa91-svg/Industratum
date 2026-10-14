@@ -82,13 +82,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "TerraSense — Crop Intelligence Platform" },
+      { title: "Industratum Global — Crop Intelligence Platform" },
       {
         name: "description",
         content:
           "Map your fields, track vegetation indices and weather, and get AI agronomy advice for every field.",
       },
-      { property: "og:title", content: "TerraSense — Crop Intelligence Platform" },
+      { property: "og:title", content: "Industratum Global — Crop Intelligence Platform" },
       {
         property: "og:description",
         content:
@@ -99,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#1f7a3f" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "TerraSense" },
+      { name: "apple-mobile-web-app-title", content: "Industratum Global" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [

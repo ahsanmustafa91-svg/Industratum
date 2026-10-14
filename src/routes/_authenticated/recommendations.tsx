@@ -11,9 +11,9 @@ import { getRecommendations } from "@/lib/ai.functions";
 export const Route = createFileRoute("/_authenticated/recommendations")({
   head: () => ({
     meta: [
-      { title: "Recommendations — TerraSense" },
+      { title: "Recommendations — Industratum Global" },
       { name: "description", content: "History of AI agronomy recommendations on disease, crop choice, fertilizer and irrigation." },
-      { property: "og:title", content: "Recommendations — TerraSense" },
+      { property: "og:title", content: "Recommendations — Industratum Global" },
       { property: "og:description", content: "History of AI agronomy recommendations across your fields." },
     ],
   }),

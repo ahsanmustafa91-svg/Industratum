@@ -20,9 +20,9 @@ export const Route = createFileRoute("/auth")({
   validateSearch: (search) => searchSchema.parse(search),
   head: () => ({
     meta: [
-      { title: "Sign in — TerraSense" },
-      { name: "description", content: "Sign in or create your TerraSense account to manage fields, indices and AI agronomy advice." },
-      { property: "og:title", content: "Sign in — TerraSense" },
+      { title: "Sign in — Industratum Global" },
+      { name: "description", content: "Sign in or create your Industratum Global account to manage fields, indices and AI agronomy advice." },
+      { property: "og:title", content: "Sign in — Industratum Global" },
       { property: "og:description", content: "Access your farm dashboard, field maps and AI agronomy recommendations." },
     ],
   }),
@@ -98,7 +98,7 @@ function AuthPage() {
           <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Leaf className="size-5" />
           </span>
-          <span className="font-display text-lg font-semibold">TerraSense</span>
+          <span className="font-display text-lg font-semibold">Industratum Global</span>
         </Link>
 
         <Card className="surface-card border-0">

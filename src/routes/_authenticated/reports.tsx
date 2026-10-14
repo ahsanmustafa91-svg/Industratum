@@ -19,9 +19,9 @@ import type { WeeklyReport } from "@/lib/report-types";
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
-      { title: "Weekly report — TerraSense" },
+      { title: "Weekly report — Industratum Global" },
       { name: "description", content: "Weekly field report: 7-day weather outlook, vegetation index movement, prioritised suggestions and AI agronomy advice." },
-      { property: "og:title", content: "Weekly report — TerraSense" },
+      { property: "og:title", content: "Weekly report — Industratum Global" },
       { property: "og:description", content: "One page per field per week: expected weather, indices, suggestions and AI advice." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

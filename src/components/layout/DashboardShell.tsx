@@ -58,7 +58,7 @@ function Brand() {
         <Leaf className="size-5" />
       </span>
       <div className="leading-tight">
-        <p className="font-display text-base font-semibold text-sidebar-foreground">TerraSense</p>
+        <p className="font-display text-base font-semibold text-sidebar-foreground">Industratum Global</p>
         <p className="text-xs text-sidebar-foreground/60">Crop intelligence</p>
       </div>
     </div>

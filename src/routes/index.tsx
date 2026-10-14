@@ -7,13 +7,13 @@ import heroImage from "@/assets/hero-fields.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "TerraSense — Satellite & AI Crop Intelligence" },
+      { title: "Industratum Global — Satellite & AI Crop Intelligence" },
       {
         name: "description",
         content:
           "Draw your fields on satellite maps, track NDVI and weather, and get AI agronomy advice on disease, crops, fertilizer and irrigation.",
       },
-      { property: "og:title", content: "TerraSense — Satellite & AI Crop Intelligence" },
+      { property: "og:title", content: "Industratum Global — Satellite & AI Crop Intelligence" },
       {
         property: "og:description",
         content:
@@ -55,7 +55,7 @@ function Landing() {
           <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Leaf className="size-5" />
           </span>
-          <span className="font-display text-lg font-semibold">TerraSense</span>
+          <span className="font-display text-lg font-semibold">Industratum Global</span>
         </div>
         <Button asChild size="sm">
           <Link to="/auth">Sign in</Link>
@@ -116,7 +116,7 @@ function Landing() {
       </section>
 
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-        TerraSense · Crop intelligence for working farms
+        Industratum Global · Crop intelligence for working farms
       </footer>
     </div>
   );

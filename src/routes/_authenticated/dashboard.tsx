@@ -18,9 +18,9 @@ import { formatHa } from "@/lib/geo";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Farm dashboard — TerraSense" },
+      { title: "Farm dashboard — Industratum Global" },
       { name: "description", content: "Live overview of field health, acreage, vegetation indices and weather across your farm." },
-      { property: "og:title", content: "Farm dashboard — TerraSense" },
+      { property: "og:title", content: "Farm dashboard — Industratum Global" },
       { property: "og:description", content: "Live overview of field health, acreage and weather across your farm." },
     ],
   }),
