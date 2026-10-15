@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import logo from "@/assets/logo-shield.png";
 
 
 const NAV = [
@@ -54,9 +55,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 function Brand() {
   return (
     <div className="flex items-center gap-2 px-3 py-4">
-      <span className="grid size-9 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-        <Leaf className="size-5" />
-      </span>
+      <img src={logo} alt="Industratum Global logo" className="h-10 w-auto" />
       <div className="leading-tight">
         <p className="font-display text-base font-semibold text-sidebar-foreground">Industratum Global</p>
         <p className="text-xs text-sidebar-foreground/60">Crop intelligence</p>
