@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import logo from "@/assets/logo-shield.png";
 
 const searchSchema = z.object({
   mode: z.enum(["signin", "signup"]).optional(),
@@ -95,9 +96,7 @@ function AuthPage() {
     <div className="grid min-h-screen place-items-center bg-secondary/40 px-4 py-10">
       <div className="w-full max-w-md">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Leaf className="size-5" />
-          </span>
+          <img src={logo} alt="Industratum Global logo" className="h-12 w-auto" />
           <span className="font-display text-lg font-semibold">Industratum Global</span>
         </Link>
 
