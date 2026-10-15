@@ -3,6 +3,7 @@ import { Leaf, Map, Satellite, Brain, CloudSun, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import heroImage from "@/assets/hero-fields.jpg";
+import logo from "@/assets/logo-shield.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -52,9 +53,7 @@ function Landing() {
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <div className="flex items-center gap-2">
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <Leaf className="size-5" />
-          </span>
+          <img src={logo} alt="Industratum Global logo" className="h-10 w-auto" />
           <span className="font-display text-lg font-semibold">Industratum Global</span>
         </div>
         <Button asChild size="sm">
