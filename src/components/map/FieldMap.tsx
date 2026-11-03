@@ -597,6 +597,9 @@ export default function FieldMap({
 
     clearVertexMarkers();
     clearZones();
+    clearPhoto();
+    setPhotoMode(false);
+    setPhoto({ status: "idle" });
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
