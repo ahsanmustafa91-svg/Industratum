@@ -471,8 +471,8 @@ export default function FieldMap({
 
 
   useEffect(() => {
-    if (zonesRef.current.length) renderZones();
-  }, [layer, renderZones]);
+    if (!photoModeRef.current) renderZones();
+  }, [layer, renderZones, photoMode]);
 
   const clearVertexMarkers = useCallback(() => {
     markersRef.current.forEach((marker) => marker.setMap(null));
