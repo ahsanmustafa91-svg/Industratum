@@ -399,6 +399,77 @@ export default function FieldMap({
   const renderZonesRef = useRef(renderZones);
   renderZonesRef.current = renderZones;
 
+  /** Shows the live Sentinel-2 true-colour photo instead of the old base map. */
+  const showPhoto = useCallback(() => {
+    const map = mapRef.current;
+    const path = pathRef.current ?? polygonRef.current?.getPath();
+    if (!map || !path) return;
+    const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
+    if (ring.length < 3) return;
+    const key = ring.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join("|");
+    const seq = ++photoSeq.current;
+
+    // Zones come off while the raw photo is showing.
+    zonesRef.current.forEach((z) => z.setMap(null));
+    zonesRef.current = [];
+    setZoneStats(null);
+    polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
+
+    const place = (scene: TrueColorScene) => {
+      if (seq !== photoSeq.current || !photoModeRef.current) return;
+      photoOverlayRef.current?.setMap(null);
+      const overlay = new google.maps.GroundOverlay(scene.image, scene.bounds, { clickable: false, opacity: 1 });
+      overlay.setMap(map);
+      photoOverlayRef.current = overlay;
+    };
+
+    const cached = photoRef.current?.key === key ? photoRef.current.scene : null;
+    if (cached) { place(cached); return; }
+    if (photoPendingRef.current === key) return;
+    photoPendingRef.current = key;
+    setPhoto({ status: "loading" });
+    fetchPhoto({ data: { ring } })
+      .then((scene) => {
+        photoRef.current = { key, scene };
+        setPhoto(scene ? { status: "ok", date: scene.date, cloud: scene.cloudCover } : { status: "none" });
+        if (scene) place(scene);
+      })
+      .catch((e: unknown) => {
+        setPhoto({ status: "error", msg: e instanceof Error ? e.message : "Satellite unavailable" });
+      })
+      .finally(() => { if (photoPendingRef.current === key) photoPendingRef.current = null; });
+  }, [fetchPhoto]);
+
+  const clearPhoto = useCallback(() => {
+    photoSeq.current++;
+    photoOverlayRef.current?.setMap(null);
+    photoOverlayRef.current = null;
+  }, []);
+
+  const togglePhoto = useCallback(() => {
+    const next = !photoModeRef.current;
+    setPhotoMode(next);
+    if (next) {
+      setPhoto({ status: "idle" });
+      showPhoto();
+    } else {
+      clearPhoto();
+      setPhoto({ status: "idle" });
+      renderZonesRef.current();
+    }
+  }, [clearPhoto, showPhoto]);
+
+  /** Picking a zone layer leaves photo mode and repaints the zones. */
+  const pickLayer = (l: ZoneLayer) => {
+    if (photoModeRef.current) {
+      setPhotoMode(false);
+      clearPhoto();
+      setPhoto({ status: "idle" });
+    }
+    setLayer(l);
+  };
+
+
   useEffect(() => {
     if (zonesRef.current.length) renderZones();
   }, [layer, renderZones]);
