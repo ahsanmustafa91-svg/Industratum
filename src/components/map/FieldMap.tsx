@@ -648,7 +648,7 @@ export default function FieldMap({
         markersRef.current.push(marker);
       },
     );
-  }, [clearVertexMarkers, clearZones, createPolygon, ndvi]);
+  }, [clearVertexMarkers, clearZones, clearPhoto, createPolygon, ndvi]);
 
   const clearPolygon = () => {
     clickListenerRef.current?.remove();
@@ -658,6 +658,9 @@ export default function FieldMap({
     mapRef.current?.setOptions({ draggableCursor: null });
     clearVertexMarkers();
     clearZones();
+    clearPhoto();
+    setPhotoMode(false);
+    setPhoto({ status: "idle" });
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
