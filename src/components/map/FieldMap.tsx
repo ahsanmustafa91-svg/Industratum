@@ -693,7 +693,7 @@ export default function FieldMap({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className={cn("grid gap-3", zoneStats && "lg:grid-cols-[1fr_220px]")}>
+      <div className={cn("grid gap-3", (zoneStats || photoMode) && "lg:grid-cols-[1fr_220px]")}>
       <div className="relative overflow-hidden rounded-xl border border-border shadow-field">
         <div ref={containerRef} className="h-[380px] w-full bg-muted sm:h-[460px]" />
         {!ready && (
@@ -735,8 +735,21 @@ export default function FieldMap({
             {vertexCount > 0 ? ` ${vertexCount} corner${vertexCount === 1 ? "" : "s"} placed.` : ""}
           </div>
         )}
+        {photoMode && (
+          <div className="absolute right-3 top-3 z-10 max-w-[240px] rounded-lg bg-card/95 px-2.5 py-1.5 text-[11px] leading-snug text-foreground shadow-field">
+            {photo.status === "loading"
+              ? "Loading live Sentinel-2 photo…"
+              : photo.status === "ok"
+                ? <>Sentinel-2 · {photo.date}{photo.cloud != null ? ` · ${photo.cloud}% cloud` : ""}</>
+                : photo.status === "none"
+                  ? "No clear Sentinel-2 photo in the last 45 days."
+                  : photo.status === "error"
+                    ? `Satellite unavailable: ${photo.msg}`
+                    : null}
+          </div>
+        )}
       </div>
-      {zoneStats && (
+      {(zoneStats || photoMode) && (
         <div className="rounded-xl border border-border bg-card p-3 text-xs">
           <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg bg-muted p-1">
             {(["health", "water", "nutrient", "som"] as const).map((l) => (
