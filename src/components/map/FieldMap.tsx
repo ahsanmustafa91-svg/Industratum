@@ -326,7 +326,16 @@ export default function FieldMap({
 
   const opacityRef = useRef(35);
   const fetchScene = useServerFn(getSatelliteScene);
+  const fetchPhoto = useServerFn(getSatelliteTrueColor);
   const sceneRef = useRef<{ key: string; scene: SatelliteScene | null } | null>(null);
+  const photoRef = useRef<{ key: string; scene: TrueColorScene | null } | null>(null);
+  const photoPendingRef = useRef<string | null>(null);
+  const photoOverlayRef = useRef<google.maps.GroundOverlay | null>(null);
+  const photoSeq = useRef(0);
+  const [photoMode, setPhotoMode] = useState(false);
+  const photoModeRef = useRef(false);
+  photoModeRef.current = photoMode;
+  const [photo, setPhoto] = useState<{ status: "idle" | "loading" | "ok" | "none" | "error"; date?: string; cloud?: number | null; msg?: string }>({ status: "idle" });
   const pendingRef = useRef<string | null>(null);
   const [sat, setSat] = useState<{ status: "idle" | "loading" | "ok" | "none" | "error"; date?: string; cloud?: number | null; msg?: string }>({ status: "idle" });
   const renderSeq = useRef(0);
