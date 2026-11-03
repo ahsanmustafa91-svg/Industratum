@@ -124,6 +124,71 @@ export async function fetchLatestScene(ring: LatLng[]): Promise<SatelliteScene |
   return { date: day, cloudCover: Math.round(pick.cc), image, bounds };
 }
 
+const TRUE_COLOR_EVALSCRIPT = `//VERSION=3
+function setup(){return{input:[{bands:["B02","B03","B04","SCL","dataMask"]}],output:{bands:4,sampleType:"UINT8"}};}
+function evaluatePixel(s){
+  var cloud=s.SCL==3||s.SCL==8||s.SCL==9||s.SCL==10;
+  var r=Math.min(255,Math.round(2.5*s.B04));
+  var g=Math.min(255,Math.round(2.5*s.B03));
+  var b=Math.min(255,Math.round(2.5*s.B02));
+  return [r,g,b,(s.dataMask&&!cloud)?255:0];
+}`;
+
+/** Latest clear Sentinel-2 true-colour photo, covering the field plus surroundings. */
+export async function fetchTrueColorScene(ring: LatLng[]): Promise<TrueColorScene | null> {
+  const token = await getToken();
+  const coords = ring.map((p) => [p.lng, p.lat]);
+  coords.push(coords[0]);
+  const geometry = { type: "Polygon", coordinates: [coords] };
+  const lats = ring.map((p) => p.lat), lngs = ring.map((p) => p.lng);
+  const north = Math.max(...lats), south = Math.min(...lats);
+  const east = Math.max(...lngs), west = Math.min(...lngs);
+  // Show neighbouring land too, so the photo reads like a map, not a crop-out.
+  const padLat = Math.max((north - south) * 0.35, 0.0025);
+  const padLng = Math.max((east - west) * 0.35, 0.0025);
+  const bounds = { north: north + padLat, south: south - padLat, east: east + padLng, west: west - padLng };
+
+  const pick = await pickLatestPass(token, geometry);
+  if (!pick) return null;
+  const day = pick.day;
+
+  const midLat = (bounds.north + bounds.south) / 2;
+  const wM = (bounds.east - bounds.west) * 111320 * Math.cos((midLat * Math.PI) / 180);
+  const hM = (bounds.north - bounds.south) * 110540;
+  const clamp = (v: number) => Math.max(16, Math.min(1250, Math.round(v)));
+  const width = clamp(wM / 10), height = clamp(hM / 10);
+  const box = {
+    type: "Polygon",
+    coordinates: [[
+      [bounds.west, bounds.south], [bounds.east, bounds.south],
+      [bounds.east, bounds.north], [bounds.west, bounds.north], [bounds.west, bounds.south],
+    ]],
+  };
+
+  const procRes = await fetch(`${BASE}/api/v1/process`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "image/png" },
+    body: JSON.stringify({
+      input: {
+        bounds: { geometry: box, properties: { crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84" } },
+        data: [{
+          type: "sentinel-2-l2a",
+          dataFilter: { timeRange: { from: `${day}T00:00:00Z`, to: `${day}T23:59:59Z` }, mosaickingOrder: "leastCC" },
+        }],
+      },
+      output: { width, height, responses: [{ identifier: "default", format: { type: "image/png" } }] },
+      evalscript: TRUE_COLOR_EVALSCRIPT,
+    }),
+  });
+  if (!procRes.ok) {
+    const body = await procRes.text();
+    console.error(`[sentinel] true-colour process failed [${procRes.status}]: ${body}`);
+    throw new Error(`Satellite image failed [${procRes.status}]`);
+  }
+  const image = `data:image/png;base64,${toBase64(await procRes.arrayBuffer())}`;
+  return { date: day, cloudCover: Math.round(pick.cc), image, bounds };
+}
+
 const STATS_EVALSCRIPT = `//VERSION=3
 function setup(){return{input:[{bands:["B02","B03","B04","B05","B08","SCL","dataMask"]}],output:[{id:"idx",bands:5,sampleType:"FLOAT32"},{id:"dataMask",bands:1}]};}
 function evaluatePixel(s){
