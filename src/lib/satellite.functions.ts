@@ -23,6 +23,22 @@ export const getSatelliteScene = createServerFn({ method: "POST" })
     return fetchLatestScene(data.ring);
   });
 
+export type TrueColorScene = {
+  date: string;
+  cloudCover: number | null;
+  image: string; // true-colour PNG of the field and its surroundings, transparent where cloudy
+  bounds: { north: number; south: number; east: number; west: number };
+};
+
+/** Fetches the latest clear Sentinel-2 true-colour photo (field + surroundings). */
+export const getSatelliteTrueColor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ ring: ringSchema }).parse(input))
+  .handler(async ({ data }): Promise<TrueColorScene | null> => {
+    const { fetchTrueColorScene } = await import("./sentinel.server");
+    return fetchTrueColorScene(data.ring);
+  });
+
 /** Real per-pass mean indices over the field from Sentinel-2 (cloud-masked). */
 export const getSatelliteTrend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

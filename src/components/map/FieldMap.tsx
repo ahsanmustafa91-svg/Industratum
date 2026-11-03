@@ -3,10 +3,10 @@ import { useGoogleMaps } from "@/hooks/useGoogleMaps";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Pencil, Trash2, Crosshair, Check, Search, Loader2 } from "lucide-react";
+import { Pencil, Trash2, Crosshair, Check, Search, Loader2, Satellite } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { searchPlaces, type PlaceHit } from "@/lib/places.functions";
-import { getSatelliteScene, type SatelliteScene } from "@/lib/satellite.functions";
+import { getSatelliteScene, getSatelliteTrueColor, type SatelliteScene, type TrueColorScene } from "@/lib/satellite.functions";
 import { centroidOf, ringAreaHa, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
@@ -326,7 +326,16 @@ export default function FieldMap({
 
   const opacityRef = useRef(35);
   const fetchScene = useServerFn(getSatelliteScene);
+  const fetchPhoto = useServerFn(getSatelliteTrueColor);
   const sceneRef = useRef<{ key: string; scene: SatelliteScene | null } | null>(null);
+  const photoRef = useRef<{ key: string; scene: TrueColorScene | null } | null>(null);
+  const photoPendingRef = useRef<string | null>(null);
+  const photoOverlayRef = useRef<google.maps.GroundOverlay | null>(null);
+  const photoSeq = useRef(0);
+  const [photoMode, setPhotoMode] = useState(false);
+  const photoModeRef = useRef(false);
+  photoModeRef.current = photoMode;
+  const [photo, setPhoto] = useState<{ status: "idle" | "loading" | "ok" | "none" | "error"; date?: string; cloud?: number | null; msg?: string }>({ status: "idle" });
   const pendingRef = useRef<string | null>(null);
   const [sat, setSat] = useState<{ status: "idle" | "loading" | "ok" | "none" | "error"; date?: string; cloud?: number | null; msg?: string }>({ status: "idle" });
   const renderSeq = useRef(0);
@@ -390,9 +399,80 @@ export default function FieldMap({
   const renderZonesRef = useRef(renderZones);
   renderZonesRef.current = renderZones;
 
+  /** Shows the live Sentinel-2 true-colour photo instead of the old base map. */
+  const showPhoto = useCallback(() => {
+    const map = mapRef.current;
+    const path = pathRef.current ?? polygonRef.current?.getPath();
+    if (!map || !path) return;
+    const ring = path.getArray().map((p) => ({ lat: p.lat(), lng: p.lng() }));
+    if (ring.length < 3) return;
+    const key = ring.map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join("|");
+    const seq = ++photoSeq.current;
+
+    // Zones come off while the raw photo is showing.
+    zonesRef.current.forEach((z) => z.setMap(null));
+    zonesRef.current = [];
+    setZoneStats(null);
+    polygonRef.current?.setOptions({ fillOpacity: 0, strokeColor: "#ffffff", strokeWeight: 2 });
+
+    const place = (scene: TrueColorScene) => {
+      if (seq !== photoSeq.current || !photoModeRef.current) return;
+      photoOverlayRef.current?.setMap(null);
+      const overlay = new google.maps.GroundOverlay(scene.image, scene.bounds, { clickable: false, opacity: 1 });
+      overlay.setMap(map);
+      photoOverlayRef.current = overlay;
+    };
+
+    const cached = photoRef.current?.key === key ? photoRef.current.scene : null;
+    if (cached) { place(cached); return; }
+    if (photoPendingRef.current === key) return;
+    photoPendingRef.current = key;
+    setPhoto({ status: "loading" });
+    fetchPhoto({ data: { ring } })
+      .then((scene) => {
+        photoRef.current = { key, scene };
+        setPhoto(scene ? { status: "ok", date: scene.date, cloud: scene.cloudCover } : { status: "none" });
+        if (scene) place(scene);
+      })
+      .catch((e: unknown) => {
+        setPhoto({ status: "error", msg: e instanceof Error ? e.message : "Satellite unavailable" });
+      })
+      .finally(() => { if (photoPendingRef.current === key) photoPendingRef.current = null; });
+  }, [fetchPhoto]);
+
+  const clearPhoto = useCallback(() => {
+    photoSeq.current++;
+    photoOverlayRef.current?.setMap(null);
+    photoOverlayRef.current = null;
+  }, []);
+
+  const togglePhoto = useCallback(() => {
+    const next = !photoModeRef.current;
+    setPhotoMode(next);
+    if (next) {
+      setPhoto({ status: "idle" });
+      showPhoto();
+    } else {
+      clearPhoto();
+      setPhoto({ status: "idle" });
+      renderZonesRef.current();
+    }
+  }, [clearPhoto, showPhoto]);
+
+  /** Picking a zone layer leaves photo mode and repaints the zones. */
+  const pickLayer = (l: ZoneLayer) => {
+    if (photoModeRef.current) {
+      setPhotoMode(false);
+      clearPhoto();
+      setPhoto({ status: "idle" });
+    }
+    setLayer(l);
+  };
+
+
   useEffect(() => {
-    if (zonesRef.current.length) renderZones();
-  }, [layer, renderZones]);
+    if (!photoModeRef.current) renderZones();
+  }, [layer, renderZones, photoMode]);
 
   const clearVertexMarkers = useCallback(() => {
     markersRef.current.forEach((marker) => marker.setMap(null));
@@ -517,6 +597,9 @@ export default function FieldMap({
 
     clearVertexMarkers();
     clearZones();
+    clearPhoto();
+    setPhotoMode(false);
+    setPhoto({ status: "idle" });
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
@@ -565,7 +648,7 @@ export default function FieldMap({
         markersRef.current.push(marker);
       },
     );
-  }, [clearVertexMarkers, clearZones, createPolygon, ndvi]);
+  }, [clearVertexMarkers, clearZones, clearPhoto, createPolygon, ndvi]);
 
   const clearPolygon = () => {
     clickListenerRef.current?.remove();
@@ -575,6 +658,9 @@ export default function FieldMap({
     mapRef.current?.setOptions({ draggableCursor: null });
     clearVertexMarkers();
     clearZones();
+    clearPhoto();
+    setPhotoMode(false);
+    setPhoto({ status: "idle" });
     polylineRef.current?.setMap(null);
     polylineRef.current = null;
     polygonRef.current?.setMap(null);
@@ -607,7 +693,7 @@ export default function FieldMap({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className={cn("grid gap-3", zoneStats && "lg:grid-cols-[1fr_220px]")}>
+      <div className={cn("grid gap-3", (zoneStats || photoMode) && "lg:grid-cols-[1fr_220px]")}>
       <div className="relative overflow-hidden rounded-xl border border-border shadow-field">
         <div ref={containerRef} className="h-[380px] w-full bg-muted sm:h-[460px]" />
         {!ready && (
@@ -649,15 +735,28 @@ export default function FieldMap({
             {vertexCount > 0 ? ` ${vertexCount} corner${vertexCount === 1 ? "" : "s"} placed.` : ""}
           </div>
         )}
+        {photoMode && (
+          <div className="absolute right-3 top-3 z-10 max-w-[240px] rounded-lg bg-card/95 px-2.5 py-1.5 text-[11px] leading-snug text-foreground shadow-field">
+            {photo.status === "loading"
+              ? "Loading live Sentinel-2 photo…"
+              : photo.status === "ok"
+                ? <>Sentinel-2 · {photo.date}{photo.cloud != null ? ` · ${photo.cloud}% cloud` : ""}</>
+                : photo.status === "none"
+                  ? "No clear Sentinel-2 photo in the last 45 days."
+                  : photo.status === "error"
+                    ? `Satellite unavailable: ${photo.msg}`
+                    : null}
+          </div>
+        )}
       </div>
-      {zoneStats && (
+      {(zoneStats || photoMode) && (
         <div className="rounded-xl border border-border bg-card p-3 text-xs">
           <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg bg-muted p-1">
             {(["health", "water", "nutrient", "som"] as const).map((l) => (
               <button
                 key={l}
                 type="button"
-                onClick={() => setLayer(l)}
+                onClick={() => pickLayer(l)}
                 className={cn(
                   "rounded-md px-2 py-1 text-xs font-medium",
                   layer === l ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
@@ -667,31 +766,57 @@ export default function FieldMap({
               </button>
             ))}
           </div>
-          <p className="mb-2 text-sm font-semibold text-foreground">
-            {LAYER_TABS[layer].title}
-          </p>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-foreground">
+              {LAYER_TABS[layer].title}
+            </p>
+            <button
+              type="button"
+              onClick={togglePhoto}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+                photoMode
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-muted text-muted-foreground hover:text-foreground",
+              )}
+              title="Show the latest real Sentinel-2 satellite photo of this area"
+            >
+              <Satellite className="size-3.5" />
+              Live photo
+            </button>
+          </div>
           <ul className="space-y-2">
             {classes.map((c, i) => (
               <li key={c.label} className="flex gap-2">
                 <span className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-border" style={{ backgroundColor: c.color }} />
                 <span>
                   <span className="font-medium text-foreground">{c.label}</span>
-                  <span className="text-muted-foreground"> · {zoneStats[i]}%</span>
+                  {zoneStats && <span className="text-muted-foreground"> · {zoneStats[i]}%</span>}
                   <span className="block text-muted-foreground">{c.problem}</span>
                 </span>
               </li>
             ))}
           </ul>
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-            {sat.status === "ok" && sceneRef.current?.scene
-              ? `Measured from Sentinel-2 satellite image of ${sat.date}${sat.cloud != null ? ` (${sat.cloud}% cloud)` : ""}. ~10 m per patch.`
-              : sat.status === "loading"
-                ? "Loading latest satellite image… showing an estimate for now."
-                : sat.status === "none"
-                  ? "No clear satellite image in the last 45 days (clouds). Showing an estimate."
-                  : sat.status === "error"
-                    ? `Satellite unavailable: ${sat.msg}. Showing an estimate.`
-                    : "Showing an estimate."}
+            {photoMode
+              ? photo.status === "ok"
+                ? `Real Sentinel-2 photo taken ${photo.date}${photo.cloud != null ? ` (${photo.cloud}% cloud)` : ""}. New photo about every 5 days.`
+                : photo.status === "loading"
+                  ? "Fetching the latest Sentinel-2 photo…"
+                  : photo.status === "none"
+                    ? "No clear Sentinel-2 photo in the last 45 days (clouds)."
+                    : photo.status === "error"
+                      ? `Satellite unavailable: ${photo.msg}.`
+                      : "Live photo loading…"
+              : sat.status === "ok" && sceneRef.current?.scene
+                ? `Measured from Sentinel-2 satellite image of ${sat.date}${sat.cloud != null ? ` (${sat.cloud}% cloud)` : ""}. ~10 m per patch.`
+                : sat.status === "loading"
+                  ? "Loading latest satellite image… showing an estimate for now."
+                  : sat.status === "none"
+                    ? "No clear satellite image in the last 45 days (clouds). Showing an estimate."
+                    : sat.status === "error"
+                      ? `Satellite unavailable: ${sat.msg}. Showing an estimate.`
+                      : "Showing an estimate."}
           </p>
         </div>
       )}
