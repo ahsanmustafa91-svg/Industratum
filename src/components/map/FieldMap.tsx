@@ -3,10 +3,10 @@ import { useGoogleMaps } from "@/hooks/useGoogleMaps";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Pencil, Trash2, Crosshair, Check, Search, Loader2 } from "lucide-react";
+import { Pencil, Trash2, Crosshair, Check, Search, Loader2, Satellite } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { searchPlaces, type PlaceHit } from "@/lib/places.functions";
-import { getSatelliteScene, type SatelliteScene } from "@/lib/satellite.functions";
+import { getSatelliteScene, getSatelliteTrueColor, type SatelliteScene, type TrueColorScene } from "@/lib/satellite.functions";
 import { centroidOf, ringAreaHa, type LatLng } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
