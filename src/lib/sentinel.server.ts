@@ -45,6 +45,39 @@ function toBase64(buf: ArrayBuffer) {
   return btoa(bin);
 }
 
+/** Finds the most recent usable Sentinel-2 pass over the field (clear preferred). */
+async function pickLatestPass(token: string, geometry: unknown): Promise<{ day: string; cc: number } | null> {
+  const end = new Date();
+  const start = new Date(end.getTime() - 45 * 86400000);
+  const catRes = await fetch(`${BASE}/api/v1/catalog/1.0.0/search`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      collections: ["sentinel-2-l2a"],
+      datetime: `${start.toISOString()}/${end.toISOString()}`,
+      intersects: geometry,
+      limit: 50,
+      filter: "eo:cloud_cover < 60",
+      "filter-lang": "cql2-text",
+      fields: { include: ["properties.datetime", "properties.eo:cloud_cover"] },
+    }),
+  });
+  if (!catRes.ok) {
+    const body = await catRes.text();
+    console.error(`[sentinel] catalog failed [${catRes.status}]: ${body}`);
+    throw new Error(`Satellite search failed [${catRes.status}]`);
+  }
+  const cat = (await catRes.json()) as {
+    features?: Array<{ properties: { datetime: string; "eo:cloud_cover"?: number } }>;
+  };
+  const scenes = (cat.features ?? [])
+    .map((f) => ({ dt: f.properties.datetime, cc: f.properties["eo:cloud_cover"] ?? 100 }))
+    .sort((a, b) => b.dt.localeCompare(a.dt));
+  if (!scenes.length) return null;
+  const pick = scenes.find((s) => s.cc < 20) ?? [...scenes].sort((a, b) => a.cc - b.cc)[0];
+  return { day: pick.dt.slice(0, 10), cc: pick.cc };
+}
+
 export async function fetchLatestScene(ring: LatLng[]): Promise<SatelliteScene | null> {
   const token = await getToken();
   const coords = ring.map((p) => [p.lng, p.lat]);

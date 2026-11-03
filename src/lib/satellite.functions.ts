@@ -23,6 +23,13 @@ export const getSatelliteScene = createServerFn({ method: "POST" })
     return fetchLatestScene(data.ring);
   });
 
+export type TrueColorScene = {
+  date: string;
+  cloudCover: number | null;
+  image: string; // true-colour PNG of the field and its surroundings, transparent where cloudy
+  bounds: { north: number; south: number; east: number; west: number };
+};
+
 /** Real per-pass mean indices over the field from Sentinel-2 (cloud-masked). */
 export const getSatelliteTrend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
