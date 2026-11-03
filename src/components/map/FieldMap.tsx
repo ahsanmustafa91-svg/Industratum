@@ -756,7 +756,7 @@ export default function FieldMap({
               <button
                 key={l}
                 type="button"
-                onClick={() => setLayer(l)}
+                onClick={() => pickLayer(l)}
                 className={cn(
                   "rounded-md px-2 py-1 text-xs font-medium",
                   layer === l ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
@@ -766,31 +766,57 @@ export default function FieldMap({
               </button>
             ))}
           </div>
-          <p className="mb-2 text-sm font-semibold text-foreground">
-            {LAYER_TABS[layer].title}
-          </p>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-foreground">
+              {LAYER_TABS[layer].title}
+            </p>
+            <button
+              type="button"
+              onClick={togglePhoto}
+              className={cn(
+                "flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+                photoMode
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-muted text-muted-foreground hover:text-foreground",
+              )}
+              title="Show the latest real Sentinel-2 satellite photo of this area"
+            >
+              <Satellite className="size-3.5" />
+              Live photo
+            </button>
+          </div>
           <ul className="space-y-2">
             {classes.map((c, i) => (
               <li key={c.label} className="flex gap-2">
                 <span className="mt-0.5 size-3.5 shrink-0 rounded-sm border border-border" style={{ backgroundColor: c.color }} />
                 <span>
                   <span className="font-medium text-foreground">{c.label}</span>
-                  <span className="text-muted-foreground"> · {zoneStats[i]}%</span>
+                  {zoneStats && <span className="text-muted-foreground"> · {zoneStats[i]}%</span>}
                   <span className="block text-muted-foreground">{c.problem}</span>
                 </span>
               </li>
             ))}
           </ul>
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
-            {sat.status === "ok" && sceneRef.current?.scene
-              ? `Measured from Sentinel-2 satellite image of ${sat.date}${sat.cloud != null ? ` (${sat.cloud}% cloud)` : ""}. ~10 m per patch.`
-              : sat.status === "loading"
-                ? "Loading latest satellite image… showing an estimate for now."
-                : sat.status === "none"
-                  ? "No clear satellite image in the last 45 days (clouds). Showing an estimate."
-                  : sat.status === "error"
-                    ? `Satellite unavailable: ${sat.msg}. Showing an estimate.`
-                    : "Showing an estimate."}
+            {photoMode
+              ? photo.status === "ok"
+                ? `Real Sentinel-2 photo taken ${photo.date}${photo.cloud != null ? ` (${photo.cloud}% cloud)` : ""}. New photo about every 5 days.`
+                : photo.status === "loading"
+                  ? "Fetching the latest Sentinel-2 photo…"
+                  : photo.status === "none"
+                    ? "No clear Sentinel-2 photo in the last 45 days (clouds)."
+                    : photo.status === "error"
+                      ? `Satellite unavailable: ${photo.msg}.`
+                      : "Live photo loading…"
+              : sat.status === "ok" && sceneRef.current?.scene
+                ? `Measured from Sentinel-2 satellite image of ${sat.date}${sat.cloud != null ? ` (${sat.cloud}% cloud)` : ""}. ~10 m per patch.`
+                : sat.status === "loading"
+                  ? "Loading latest satellite image… showing an estimate for now."
+                  : sat.status === "none"
+                    ? "No clear satellite image in the last 45 days (clouds). Showing an estimate."
+                    : sat.status === "error"
+                      ? `Satellite unavailable: ${sat.msg}. Showing an estimate.`
+                      : "Showing an estimate."}
           </p>
         </div>
       )}
