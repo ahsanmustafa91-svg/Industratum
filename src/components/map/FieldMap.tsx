@@ -448,7 +448,15 @@ export default function FieldMap({
 
   const togglePhoto = useCallback(() => {
     const next = !photoModeRef.current;
+    photoModeRef.current = next;
     setPhotoMode(next);
+    const map = mapRef.current;
+    if (map) {
+      // Keep Google's satellite tiles from showing through around or beneath
+      // the Sentinel image. The road map is only a neutral backdrop.
+      map.setMapTypeId(next ? "roadmap" : "hybrid");
+      map.setOptions({ mapTypeControl: !next });
+    }
     if (next) {
       setPhoto({ status: "idle" });
       showPhoto();
