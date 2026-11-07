@@ -128,9 +128,9 @@ const TRUE_COLOR_EVALSCRIPT = `//VERSION=3
 function setup(){return{input:[{bands:["B02","B03","B04","SCL","dataMask"]}],output:{bands:4,sampleType:"UINT8"}};}
 function evaluatePixel(s){
   var cloud=s.SCL==3||s.SCL==8||s.SCL==9||s.SCL==10;
-  var r=Math.min(255,Math.round(2.5*s.B04));
-  var g=Math.min(255,Math.round(2.5*s.B03));
-  var b=Math.min(255,Math.round(2.5*s.B02));
+  var r=Math.min(255,Math.round(2.5*255*s.B04));
+  var g=Math.min(255,Math.round(2.5*255*s.B03));
+  var b=Math.min(255,Math.round(2.5*255*s.B02));
   return [r,g,b,(s.dataMask&&!cloud)?255:0];
 }`;
 
