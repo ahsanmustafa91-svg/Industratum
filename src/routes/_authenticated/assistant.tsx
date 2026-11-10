@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mic, Send, Square, Volume2, VolumeX, WifiOff, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/DashboardShell";
@@ -7,8 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { startRecording, type VoiceRecorder } from "@/lib/audio-wav";
 import { answerOffline } from "@/lib/offline-brain";
+import { getFields } from "@/lib/farm.functions";
+import { getFieldIndexHistory } from "@/lib/agro.functions";
+import { supabase } from "@/integrations/supabase/client";
 import {
   listenOnce,
   speakOnDevice,
@@ -78,11 +84,25 @@ function AssistantPage() {
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [loadingVoice, setLoadingVoice] = useState(false);
   const [typed, setTyped] = useState("");
+  const [selectedFieldId, setSelectedFieldId] = useState("");
   const [offlineNoticeShown, setOfflineNoticeShown] = useState(false);
   const recorderRef = useRef<VoiceRecorder | null>(null);
   const listenRef = useRef<ListenHandle | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const fetchFields = useServerFn(getFields);
+  const fetchIndexHistory = useServerFn(getFieldIndexHistory);
+  const fieldsQuery = useQuery({ queryKey: ["fields"], queryFn: () => fetchFields() });
+  const fields = fieldsQuery.data ?? [];
+  const activeFieldId = selectedFieldId || fields[0]?.id || "general";
+  const activeField = fields.find((field) => field.id === activeFieldId);
+  const indexHistoryQuery = useQuery({
+    queryKey: ["index-history", activeFieldId],
+    queryFn: () => fetchIndexHistory({ data: { fieldId: activeFieldId, days: 120 } }),
+    enabled: activeFieldId !== "general",
+    staleTime: 10 * 60 * 1000,
+  });
 
   useEffect(
     () => () => {
@@ -159,11 +179,27 @@ function AssistantPage() {
 
   const fallbackOffline = (question: string) => {
     const { answer } = answerOffline(question);
+    const field = activeField;
+    const cachedRows = indexHistoryQuery.data ?? [];
+    const latestByType = new Map<string, (typeof cachedRows)[number]>();
+    for (const row of cachedRows) latestByType.set(row.index_type, row);
+    const readingLabels = ["NDVI", "NDRE", "GNDVI"]
+      .map((type) => {
+        const row = latestByType.get(type);
+        return row ? `${type} ${Number(row.value).toFixed(2)}` : null;
+      })
+      .filter((value): value is string => value !== null);
+    const readingDate = cachedRows.at(-1)?.captured_on;
+    const fieldNote = field
+      ? isRtl(question)
+        ? `\n\nمنتخب کھیت ${field.name} ہے${field.crop_type ? `، فصل ${field.crop_type}` : ""}۔ ${readingLabels.length ? `محفوظ پرانی ریڈنگ: ${readingLabels.join("، ")}، تاریخ ${readingDate ?? "نامعلوم"}۔` : "اس کھیت کی محفوظ سیٹلائٹ ریڈنگ موجود نہیں۔"} یہ تازہ لائیو پیمائش نہیں؛ تازہ سیٹلائٹ اور موسم کی جانچ کے لیے انٹرنیٹ درکار ہے۔`
+        : `\n\nSelected field: ${field.name}${field.crop_type ? ` (${field.crop_type})` : ""}. ${readingLabels.length ? `Cached readings: ${readingLabels.join(", ")} from ${readingDate ?? "an unknown date"}.` : "No saved satellite readings are available."} These are not live readings; a fresh satellite and weather check needs internet.`
+      : "";
     if (!offlineNoticeShown) {
       setOfflineNoticeShown(true);
       toast.info("Kisan Dost is answering from its built-in knowledge (no internet or AI credits right now).");
     }
-    pushTurns(null, answer, "offline");
+    pushTurns(null, `${answer}${fieldNote}`, "offline");
   };
 
   /** Ask the real Kisan Dost AI; fall back to the built-in adviser if it cannot be reached. */
@@ -183,21 +219,35 @@ function AssistantPage() {
       const form = new FormData();
       if (payload.audio) form.append("audio", payload.audio, "recording.wav");
       if (payload.text) form.append("text", payload.text);
+      if (activeFieldId !== "general") form.append("fieldId", activeFieldId);
       form.append("history", JSON.stringify(history));
 
-      const response = await fetch("/api/voice", { method: "POST", body: form });
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        toast.error("Please sign in again to use Kisan Dost.");
+        return;
+      }
+      const response = await fetch("/api/voice", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: form,
+      });
       const json = (await response.json().catch(() => ({}))) as {
         transcript?: string;
         answer?: string;
         error?: string;
       };
-      if (!response.ok || json.error || !json.answer) throw new Error(json.error ?? `Request failed (${response.status})`);
+      if (!response.ok || json.error || !json.answer) {
+        toast.error(json.error ?? `Kisan Dost could not answer (${response.status}).`);
+        return;
+      }
 
       pushTurns(payload.text ? null : (json.transcript ?? ""), json.answer, "ai");
-    } catch {
+    } catch (error) {
       const question = payload.text ?? "";
-      if (question) fallbackOffline(question);
-      else toast.error("Could not reach Kisan Dost AI. Please try again, or type your question.");
+      if (question && !navigator.onLine) fallbackOffline(question);
+      else toast.error(error instanceof Error ? error.message : "Could not reach Kisan Dost. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -280,6 +330,19 @@ function AssistantPage() {
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <Card className="surface-card border-0">
           <CardContent className="space-y-3 p-4">
+            <Select value={activeFieldId} onValueChange={setSelectedFieldId}>
+              <SelectTrigger aria-label="Field context" className="w-full sm:max-w-md">
+                <SelectValue placeholder="Choose a field" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="general">General question</SelectItem>
+                {fields.map((field) => (
+                  <SelectItem key={field.id} value={field.id}>
+                    {field.name}{field.crop_type ? ` · ${field.crop_type}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <div className="flex flex-wrap gap-2">
               {["سنڌي", "سرائیکی", "اردو", "پنجابی", "English"].map((label) => (
                 <Badge key={label} variant="secondary">

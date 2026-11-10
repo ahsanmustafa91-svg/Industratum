@@ -84,6 +84,18 @@ const TOPICS: Topic[] = [
     en: "Test your soil every two years to see which nutrient is short. Plough deep so water soaks in. For saline or sodic land, apply gypsum and leach with extra water. Do not grow the same crop each year — mung bean or sesame restores the soil.",
   },
   {
+    id: "regenerative",
+    keys: ["regenerative", "regeneration", "organic farming", "قدرتی کھیتی", "نامیاتی", "نامياتي", "ری جنریٹو", "soil cover", "کم ہل"],
+    ur: "زمین کی بہتری کے لیے فصلوں کی باری بدلیں، جہاں ممکن ہو دال والی فصل شامل کریں، فصل کی باقیات زمین پر رکھیں اور مٹی کو زیادہ نہ چھیڑیں۔ اچھی طرح پکی اور صاف کمپوسٹ استعمال کریں، تازہ گوبر نہیں۔ پہلے چھوٹے حصے پر آزمائیں اور مٹی کا ٹیسٹ کروائیں۔",
+    en: "To rebuild soil, rotate crops and include a legume where suitable, keep clean crop residues as soil cover, disturb soil less, and use only mature, safe compost. Try changes on a small area first and use a soil test to guide decisions.",
+  },
+  {
+    id: "gap-export",
+    keys: ["gap", "globalgap", "global.g.a.p", "export", "export quality", "buyer audit", "food safety", "traceability", "برآمد", "ایکسپورٹ", "گلوبل گیپ"],
+    ur: "برآمد کے لیے ہر کھیت اور فصل کی شناخت، بیج و کھاد و دوا کا ریکارڈ، دوا کا لیبل اور کٹائی سے پہلے کا وقفہ، مزدوروں کی حفاظت، صاف آبپاشی پانی، صفائی اور فصل کے لاٹ کا سراغ محفوظ رکھیں۔ خریدار اور منزل کے ملک کے باقیات کی حد اور معیار الگ ہو سکتے ہیں؛ درست فہرست اسی کے مطابق لیں۔ یہ مشورہ سرٹیفکیٹ نہیں ہے۔",
+    en: "For export readiness, keep field and harvest-lot traceability, input and spray records, label directions and pre-harvest intervals, worker-safety records, clean irrigation water, and harvest hygiene. Residue limits and buyer requirements vary by crop and destination; confirm them with the buyer or certification body. This advice is not certification.",
+  },
+  {
     id: "disease",
     keys: ["بیماری", "بيماري", "زنگ", "disease", "fungus", "پیلے", "پیلا", "داغ", "کانگیاری", "blight"],
     ur: "پتوں پر داغ، زنگ یا پیلاہٹ ہو تو متاثرہ پتے توڑ کر کھیت سے باہر جلائیں۔ گیلے اور بند موسم میں بیماری تیز پھیلتی ہے، اس لیے پانی اعتدال سے دیں اور پودوں میں ہوا کا گزر رکھیں۔ سپرے سے پہلے متاثرہ پتہ قریبی زرعی مرکز میں دکھائیں تاکہ صحیح دوا ملے۔",
