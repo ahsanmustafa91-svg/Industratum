@@ -28,6 +28,12 @@ const ASSISTANT_SYSTEM = [
 ].join(" ");
 
 type HistoryTurn = { role: "user" | "assistant"; content: string };
+const historySchema = z.array(
+  z.object({
+    role: z.enum(["user", "assistant"]),
+    content: z.string().trim().min(1).max(2000),
+  }).strict(),
+).max(6);
 
 export const Route = createFileRoute("/api/voice")({
   server: {
@@ -71,14 +77,20 @@ export const Route = createFileRoute("/api/voice")({
 
         const audio = form.get("audio");
         const typedText = typeof form.get("text") === "string" ? (form.get("text") as string).trim() : "";
+        if (typedText.length > 4000) {
+          return Response.json({ error: "Please keep your question under 4,000 characters." }, { status: 400 });
+        }
         let history: HistoryTurn[] = [];
         const rawHistory = form.get("history");
         if (typeof rawHistory === "string" && rawHistory) {
           try {
-            const parsed = JSON.parse(rawHistory);
-            if (Array.isArray(parsed)) history = parsed.slice(-6) as HistoryTurn[];
+            const parsed = historySchema.safeParse(JSON.parse(rawHistory));
+            if (!parsed.success) {
+              return Response.json({ error: "Conversation history is invalid. Please start a new question." }, { status: 400 });
+            }
+            history = parsed.data;
           } catch {
-            history = [];
+            return Response.json({ error: "Conversation history is invalid. Please start a new question." }, { status: 400 });
           }
         }
 

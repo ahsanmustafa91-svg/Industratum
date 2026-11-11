@@ -143,9 +143,12 @@ function AssistantPage() {
     }
     setLoadingVoice(true);
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error("Please sign in again to play spoken replies.");
       const response = await fetch("/api/speak", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ text }),
       });
       if (!response.ok) throw new Error("cloud voice unavailable");
