@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- The voice adviser must verify its caller and load field readings server-side for field-specific guidance, so clients cannot supply another user's farm data.
