@@ -85,3 +85,52 @@ export const setAssistantConversationField = createServerFn({ method: "POST" })
     if (!conversation) throw new Error("This conversation could not be found.");
     return conversation;
   });
+
+export const saveAssistantConversationMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({
+      conversationId: uuid,
+      role: z.enum(["user", "assistant"]),
+      content: z.string().trim().min(1).max(12000),
+      source: z.enum(["ai", "offline"]).default("ai"),
+    }).parse(input),
+  )
+  .handler(async ({ context, data }) => {
+    const { error: insertError } = await context.supabase
+      .from("assistant_conversation_messages")
+      .insert({
+        conversation_id: data.conversationId,
+        user_id: context.userId,
+        role: data.role,
+        content: data.content,
+        source: data.source,
+      });
+    if (insertError) throw new Error(insertError.message);
+
+    if (data.role === "user") {
+      const { data: userMessages, error: countError } = await context.supabase
+        .from("assistant_conversation_messages")
+        .select("id")
+        .eq("conversation_id", data.conversationId)
+        .eq("role", "user")
+        .order("created_at", { ascending: true })
+        .limit(2);
+      if (countError) throw new Error(countError.message);
+      if (userMessages?.length === 1) {
+        const title = data.content.replace(/\s+/g, " ").trim().slice(0, 72);
+        const { error: titleError } = await context.supabase
+          .from("assistant_conversations")
+          .update({ title })
+          .eq("id", data.conversationId);
+        if (titleError) throw new Error(titleError.message);
+      }
+    } else {
+      const { error: updateError } = await context.supabase
+        .from("assistant_conversations")
+        .update({ updated_at: new Date().toISOString() })
+        .eq("id", data.conversationId);
+      if (updateError) throw new Error(updateError.message);
+    }
+    return { ok: true };
+  });

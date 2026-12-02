@@ -27,14 +27,6 @@ const ASSISTANT_SYSTEM = [
   "Advice is advisory only, not an inspection, diagnosis, export approval, or certification.",
 ].join(" ");
 
-type HistoryTurn = { role: "user" | "assistant"; content: string };
-const historySchema = z.array(
-  z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string().trim().min(1).max(2000),
-  }).strict(),
-).max(6);
-
 export const Route = createFileRoute("/api/voice")({
   server: {
     handlers: {
@@ -69,31 +61,28 @@ export const Route = createFileRoute("/api/voice")({
         const form = await request.formData().catch(() => null);
         if (!form) return Response.json({ error: "Expected an audio upload." }, { status: 400 });
 
-        const fieldIdValue = form.get("fieldId");
-        const fieldId = typeof fieldIdValue === "string" ? fieldIdValue : "";
-        if (fieldId && !z.string().uuid().safeParse(fieldId).success) {
-          return Response.json({ error: "The selected field is invalid. Choose it again and retry." }, { status: 400 });
+        const conversationIdValue = form.get("conversationId");
+        const conversationId = typeof conversationIdValue === "string" ? conversationIdValue : "";
+        if (!z.string().uuid().safeParse(conversationId).success) {
+          return Response.json({ error: "This conversation is invalid. Open a saved conversation and retry." }, { status: 400 });
         }
+
+        const { data: conversation, error: conversationError } = await supabase
+          .from("assistant_conversations")
+          .select("id, field_id")
+          .eq("id", conversationId)
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (conversationError || !conversation) {
+          return Response.json({ error: "This conversation could not be found in your account." }, { status: 404 });
+        }
+        const fieldId = conversation.field_id ?? "";
 
         const audio = form.get("audio");
         const typedText = typeof form.get("text") === "string" ? (form.get("text") as string).trim() : "";
         if (typedText.length > 4000) {
           return Response.json({ error: "Please keep your question under 4,000 characters." }, { status: 400 });
         }
-        let history: HistoryTurn[] = [];
-        const rawHistory = form.get("history");
-        if (typeof rawHistory === "string" && rawHistory) {
-          try {
-            const parsed = historySchema.safeParse(JSON.parse(rawHistory));
-            if (!parsed.success) {
-              return Response.json({ error: "Conversation history is invalid. Please start a new question." }, { status: 400 });
-            }
-            history = parsed.data;
-          } catch {
-            return Response.json({ error: "Conversation history is invalid. Please start a new question." }, { status: 400 });
-          }
-        }
-
         let transcript = typedText;
 
         if (!transcript) {
@@ -141,6 +130,32 @@ export const Route = createFileRoute("/api/voice")({
 
         if (!transcript) {
           return Response.json({ error: "Nothing was heard. Please speak closer to the microphone." }, { status: 400 });
+        }
+
+        const { data: previousMessages, error: historyError } = await supabase
+          .from("assistant_conversation_messages")
+          .select("role, content")
+          .eq("conversation_id", conversationId)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(6);
+        if (historyError) {
+          console.error("[voice] saved conversation history read failed", historyError.message);
+          return Response.json({ error: "Could not load this conversation. Please try again." }, { status: 500 });
+        }
+        const history = (previousMessages ?? []).reverse();
+        const { error: userMessageError } = await supabase
+          .from("assistant_conversation_messages")
+          .insert({
+            conversation_id: conversationId,
+            user_id: userId,
+            role: "user",
+            content: transcript,
+            source: "ai",
+          });
+        if (userMessageError) {
+          console.error("[voice] farmer question save failed", userMessageError.message);
+          return Response.json({ error: "Could not save your question. Please try again." }, { status: 500 });
         }
 
         let fieldContext: Record<string, unknown> | null = null;
@@ -260,7 +275,7 @@ export const Route = createFileRoute("/api/voice")({
             model: gateway("google/gemini-3.6-flash"),
             system: ASSISTANT_SYSTEM,
             messages: [
-              ...history.map((turn) => ({ role: turn.role, content: turn.content })),
+              ...history.map((turn) => ({ role: turn.role as "user" | "assistant", content: turn.content })),
               {
                 role: "user" as const,
                 content: fieldContext
@@ -286,9 +301,24 @@ export const Route = createFileRoute("/api/voice")({
                 : status === 401
                   ? "AI service authentication is not configured correctly."
                   : "Could not generate an answer right now. Please try again.",
+              transcript,
             },
             { status: blocked ? status : status === 401 ? 401 : 500 },
           );
+        }
+
+        const { error: answerSaveError } = await supabase
+          .from("assistant_conversation_messages")
+          .insert({
+            conversation_id: conversationId,
+            user_id: userId,
+            role: "assistant",
+            content: answer,
+            source: "ai",
+          });
+        if (answerSaveError) {
+          console.error("[voice] assistant response save failed", answerSaveError.message);
+          return Response.json({ error: "Kisan Dost replied, but the answer could not be saved. Please reopen this conversation." }, { status: 500 });
         }
 
         return Response.json({ transcript, answer });
