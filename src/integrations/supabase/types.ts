@@ -21,16 +21,17 @@ export type Database = {
           id: string
           kind: string
           model: string | null
-          payload: Json
+          payload: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           field_id: string
           id?: string
           kind: string
           model?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           user_id?: string
         }
         Update: {
@@ -39,7 +40,7 @@ export type Database = {
           id?: string
           kind?: string
           model?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           user_id?: string
         }
         Relationships: [
@@ -62,6 +63,7 @@ export type Database = {
           source: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           conversation_id: string
@@ -99,6 +101,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           field_id?: string | null
@@ -136,6 +139,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           center_lat?: number | null
           center_lng?: number | null
@@ -170,6 +174,7 @@ export type Database = {
           user_id: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           captured_on: string
           created_at?: string
@@ -209,18 +214,19 @@ export type Database = {
           centroid_lng: number | null
           created_at: string
           field_id: string
-          geojson: Json
+          geojson: NonNullable<Json>
           id: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           area_ha?: number | null
           centroid_lat?: number | null
           centroid_lng?: number | null
           created_at?: string
           field_id: string
-          geojson: Json
+          geojson: NonNullable<Json>
           id?: string
           updated_at?: string
           user_id?: string
@@ -231,7 +237,7 @@ export type Database = {
           centroid_lng?: number | null
           created_at?: string
           field_id?: string
-          geojson?: Json
+          geojson?: NonNullable<Json>
           id?: string
           updated_at?: string
           user_id?: string
@@ -260,6 +266,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           area_ha?: number | null
           created_at?: string
@@ -306,6 +313,7 @@ export type Database = {
           preferred_unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -340,6 +348,7 @@ export type Database = {
           user_id: string
           wind_kph: number | null
         }
+        ComputedFields: never
         Insert: {
           captured_on: string
           created_at?: string
