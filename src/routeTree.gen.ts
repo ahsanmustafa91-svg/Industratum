@@ -19,7 +19,6 @@ import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_auth
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
-import { Route as AuthenticatedAssistantConversationIdRouteImport } from './routes/_authenticated/assistant_.$conversationId'
 import { Route as AuthenticatedFieldsIndexRouteImport } from './routes/_authenticated/fields/index'
 import { Route as AuthenticatedFieldsFieldIdRouteImport } from './routes/_authenticated/fields/$fieldId'
 import { Route as AuthenticatedFieldsNewRouteImport } from './routes/_authenticated/fields/new'
@@ -75,12 +74,6 @@ const ApiVoiceRoute = ApiVoiceRouteImport.update({
   path: '/api/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAssistantConversationIdRoute =
-  AuthenticatedAssistantConversationIdRouteImport.update({
-    id: '/assistant_/$conversationId',
-    path: '/assistant/$conversationId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedFieldsIndexRoute =
   AuthenticatedFieldsIndexRouteImport.update({
     id: '/fields/',
@@ -115,7 +108,6 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/assistant/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -131,7 +123,6 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/assistant/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -149,7 +140,6 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
-  '/_authenticated/assistant_/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/_authenticated/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/_authenticated/fields/new': typeof AuthenticatedFieldsNewRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -167,7 +157,6 @@ export interface FileRouteTypes {
     | '/reports'
     | '/api/speak'
     | '/api/voice'
-    | '/assistant/$conversationId'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -183,7 +172,6 @@ export interface FileRouteTypes {
     | '/reports'
     | '/api/speak'
     | '/api/voice'
-    | '/assistant/$conversationId'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -200,7 +188,6 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/api/speak'
     | '/api/voice'
-    | '/_authenticated/assistant_/$conversationId'
     | '/_authenticated/fields/$fieldId'
     | '/_authenticated/fields/new'
     | '/_authenticated/settings/profile'
@@ -287,13 +274,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/assistant_/$conversationId': {
-      id: '/_authenticated/assistant_/$conversationId'
-      path: '/assistant/$conversationId'
-      fullPath: '/assistant/$conversationId'
-      preLoaderRoute: typeof AuthenticatedAssistantConversationIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/fields/': {
       id: '/_authenticated/fields/'
       path: '/fields'
@@ -331,7 +311,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedRecommendationsRoute: typeof AuthenticatedRecommendationsRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
-  AuthenticatedAssistantConversationIdRoute: typeof AuthenticatedAssistantConversationIdRoute
   AuthenticatedFieldsFieldIdRoute: typeof AuthenticatedFieldsFieldIdRoute
   AuthenticatedFieldsNewRoute: typeof AuthenticatedFieldsNewRoute
   AuthenticatedSettingsProfileRoute: typeof AuthenticatedSettingsProfileRoute
@@ -344,8 +323,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedRecommendationsRoute: AuthenticatedRecommendationsRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
-  AuthenticatedAssistantConversationIdRoute:
-    AuthenticatedAssistantConversationIdRoute,
   AuthenticatedFieldsFieldIdRoute: AuthenticatedFieldsFieldIdRoute,
   AuthenticatedFieldsNewRoute: AuthenticatedFieldsNewRoute,
   AuthenticatedSettingsProfileRoute: AuthenticatedSettingsProfileRoute,
