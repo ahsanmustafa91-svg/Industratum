@@ -61,6 +61,7 @@ export type Database = {
           id: string
           role: string
           source: string
+          turn_id: string | null
           user_id: string
         }
         ComputedFields: never
@@ -71,6 +72,7 @@ export type Database = {
           id?: string
           role: string
           source?: string
+          turn_id?: string | null
           user_id?: string
         }
         Update: {
@@ -80,6 +82,7 @@ export type Database = {
           id?: string
           role?: string
           source?: string
+          turn_id?: string | null
           user_id?: string
         }
         Relationships: [

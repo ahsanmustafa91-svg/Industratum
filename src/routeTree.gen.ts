@@ -19,6 +19,7 @@ import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_auth
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
+import { Route as AuthenticatedAssistantConversationIdRouteImport } from './routes/_authenticated/assistant.$conversationId'
 import { Route as AuthenticatedFieldsIndexRouteImport } from './routes/_authenticated/fields/index'
 import { Route as AuthenticatedFieldsFieldIdRouteImport } from './routes/_authenticated/fields/$fieldId'
 import { Route as AuthenticatedFieldsNewRouteImport } from './routes/_authenticated/fields/new'
@@ -74,6 +75,12 @@ const ApiVoiceRoute = ApiVoiceRouteImport.update({
   path: '/api/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAssistantConversationIdRoute =
+  AuthenticatedAssistantConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthenticatedAssistantRoute,
+  } as any)
 const AuthenticatedFieldsIndexRoute =
   AuthenticatedFieldsIndexRouteImport.update({
     id: '/fields/',
@@ -102,12 +109,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
-  '/assistant': typeof AuthenticatedAssistantRoute
+  '/assistant': typeof AuthenticatedAssistantRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/assistant/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -117,12 +125,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
-  '/assistant': typeof AuthenticatedAssistantRoute
+  '/assistant': typeof AuthenticatedAssistantRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/assistant/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -134,12 +143,13 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
-  '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
+  '/_authenticated/assistant': typeof AuthenticatedAssistantRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/recommendations': typeof AuthenticatedRecommendationsRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/api/speak': typeof ApiSpeakRoute
   '/api/voice': typeof ApiVoiceRoute
+  '/_authenticated/assistant/$conversationId': typeof AuthenticatedAssistantConversationIdRoute
   '/_authenticated/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/_authenticated/fields/new': typeof AuthenticatedFieldsNewRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/api/speak'
     | '/api/voice'
+    | '/assistant/$conversationId'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/api/speak'
     | '/api/voice'
+    | '/assistant/$conversationId'
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
@@ -188,6 +200,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/api/speak'
     | '/api/voice'
+    | '/_authenticated/assistant/$conversationId'
     | '/_authenticated/fields/$fieldId'
     | '/_authenticated/fields/new'
     | '/_authenticated/settings/profile'
@@ -274,6 +287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/assistant/$conversationId': {
+      id: '/_authenticated/assistant/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/assistant/$conversationId'
+      preLoaderRoute: typeof AuthenticatedAssistantConversationIdRouteImport
+      parentRoute: typeof AuthenticatedAssistantRoute
+    }
     '/_authenticated/fields/': {
       id: '/_authenticated/fields/'
       path: '/fields'
@@ -305,9 +325,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAssistantRouteChildren {
+  AuthenticatedAssistantConversationIdRoute: typeof AuthenticatedAssistantConversationIdRoute
+}
+
+const AuthenticatedAssistantRouteChildren: AuthenticatedAssistantRouteChildren =
+  {
+    AuthenticatedAssistantConversationIdRoute:
+      AuthenticatedAssistantConversationIdRoute,
+  }
+
+const AuthenticatedAssistantRouteWithChildren =
+  AuthenticatedAssistantRoute._addFileChildren(
+    AuthenticatedAssistantRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
-  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
+  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedRecommendationsRoute: typeof AuthenticatedRecommendationsRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -319,7 +354,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
-  AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
+  AuthenticatedAssistantRoute: AuthenticatedAssistantRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedRecommendationsRoute: AuthenticatedRecommendationsRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,

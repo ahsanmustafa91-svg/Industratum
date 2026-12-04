@@ -1,0 +1,2 @@
+ALTER TABLE public.assistant_conversation_messages ADD COLUMN turn_id uuid;
+CREATE UNIQUE INDEX assistant_messages_turn_role_unique_idx ON public.assistant_conversation_messages (conversation_id, turn_id, role);

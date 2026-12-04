@@ -8,6 +8,13 @@
       "when": 1794455033308,
       "tag": "0000_save_kisan_dost_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796365800554,
+      "tag": "0001_make_assistant_turn_saves_idempotent",
+      "breakpoints": true
     }
   ]
 }
