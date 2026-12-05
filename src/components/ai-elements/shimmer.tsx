@@ -15,11 +15,11 @@ const motionComponentCache = new Map<
 >();
 
 const getMotionComponent = (element: keyof JSX.IntrinsicElements) => {
-  let component = motionComponentCache.get(element);
-  if (!component) {
-    component = motion.create(element);
-    motionComponentCache.set(element, component);
-  }
+  const cachedComponent = motionComponentCache.get(element);
+  if (cachedComponent) return cachedComponent;
+
+  const component = motion.create(element);
+  motionComponentCache.set(element, component);
   return component;
 };
 
