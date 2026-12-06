@@ -19,6 +19,7 @@ import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_auth
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as ApiSpeakRouteImport } from './routes/api/speak'
 import { Route as ApiVoiceRouteImport } from './routes/api/voice'
+import { Route as AuthenticatedAssistantIndexRouteImport } from './routes/_authenticated/assistant.index'
 import { Route as AuthenticatedAssistantConversationIdRouteImport } from './routes/_authenticated/assistant.$conversationId'
 import { Route as AuthenticatedFieldsIndexRouteImport } from './routes/_authenticated/fields/index'
 import { Route as AuthenticatedFieldsFieldIdRouteImport } from './routes/_authenticated/fields/$fieldId'
@@ -75,6 +76,12 @@ const ApiVoiceRoute = ApiVoiceRouteImport.update({
   path: '/api/voice',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAssistantIndexRoute =
+  AuthenticatedAssistantIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedAssistantRoute,
+  } as any)
 const AuthenticatedAssistantConversationIdRoute =
   AuthenticatedAssistantConversationIdRouteImport.update({
     id: '/$conversationId',
@@ -119,13 +126,13 @@ export interface FileRoutesByFullPath {
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/fields/': typeof AuthenticatedFieldsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
-  '/assistant': typeof AuthenticatedAssistantRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/fields/new': typeof AuthenticatedFieldsNewRoute
   '/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/assistant': typeof AuthenticatedAssistantIndexRoute
   '/fields': typeof AuthenticatedFieldsIndexRoute
 }
 export interface FileRoutesById {
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/_authenticated/fields/$fieldId': typeof AuthenticatedFieldsFieldIdRoute
   '/_authenticated/fields/new': typeof AuthenticatedFieldsNewRoute
   '/_authenticated/settings/profile': typeof AuthenticatedSettingsProfileRoute
+  '/_authenticated/assistant/': typeof AuthenticatedAssistantIndexRoute
   '/_authenticated/fields/': typeof AuthenticatedFieldsIndexRoute
 }
 export interface FileRouteTypes {
@@ -171,13 +180,13 @@ export interface FileRouteTypes {
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
+    | '/assistant/'
     | '/fields/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/analytics'
-    | '/assistant'
     | '/dashboard'
     | '/recommendations'
     | '/reports'
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/fields/$fieldId'
     | '/fields/new'
     | '/settings/profile'
+    | '/assistant'
     | '/fields'
   id:
     | '__root__'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/_authenticated/fields/$fieldId'
     | '/_authenticated/fields/new'
     | '/_authenticated/settings/profile'
+    | '/_authenticated/assistant/'
     | '/_authenticated/fields/'
   fileRoutesById: FileRoutesById
 }
@@ -287,6 +298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/assistant/': {
+      id: '/_authenticated/assistant/'
+      path: '/'
+      fullPath: '/assistant/'
+      preLoaderRoute: typeof AuthenticatedAssistantIndexRouteImport
+      parentRoute: typeof AuthenticatedAssistantRoute
+    }
     '/_authenticated/assistant/$conversationId': {
       id: '/_authenticated/assistant/$conversationId'
       path: '/$conversationId'
@@ -327,12 +345,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAssistantRouteChildren {
   AuthenticatedAssistantConversationIdRoute: typeof AuthenticatedAssistantConversationIdRoute
+  AuthenticatedAssistantIndexRoute: typeof AuthenticatedAssistantIndexRoute
 }
 
 const AuthenticatedAssistantRouteChildren: AuthenticatedAssistantRouteChildren =
   {
     AuthenticatedAssistantConversationIdRoute:
       AuthenticatedAssistantConversationIdRoute,
+    AuthenticatedAssistantIndexRoute: AuthenticatedAssistantIndexRoute,
   }
 
 const AuthenticatedAssistantRouteWithChildren =
