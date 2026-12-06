@@ -1,4 +1,5 @@
 # Conversation history
+- [ ] Fix the latest build failure so publishing is unblocked.
 - [ ] Diagnose and fix the sign-in failure reported as “Failed to fetch”.
 - [x] Securely replace the existing Sentinel Hub OAuth credentials using the secure form.
 - [ ] Add account-owned conversation and message storage with row-level access rules.
