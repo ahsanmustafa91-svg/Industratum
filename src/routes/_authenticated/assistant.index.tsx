@@ -6,7 +6,10 @@ import { toast } from "sonner";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { listAssistantConversations, createAssistantConversation } from "@/lib/assistant-conversations.functions";
+import {
+  listAssistantConversations,
+  createAssistantConversation,
+} from "@/lib/assistant-conversations.functions";
 
 export const Route = createFileRoute("/_authenticated/assistant/")({
   head: () => ({
@@ -26,12 +29,18 @@ function ConversationHistoryPage() {
   const router = useRouter();
   const listConversations = useServerFn(listAssistantConversations);
   const createConversation = useServerFn(createAssistantConversation);
-  const conversationsQuery = useQuery({ queryKey: ["assistant-conversations"], queryFn: () => listConversations() });
+  const conversationsQuery = useQuery({
+    queryKey: ["assistant-conversations"],
+    queryFn: () => listConversations(),
+  });
 
   const startConversation = async () => {
     try {
       const conversation = await createConversation({ data: { fieldId: null } });
-      await router.navigate({ to: "/assistant/$conversationId", params: { conversationId: conversation.id } });
+      await router.navigate({
+        to: "/assistant/$conversationId",
+        params: { conversationId: conversation.id },
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not start a conversation.");
     }
@@ -55,14 +64,21 @@ function ConversationHistoryPage() {
           <span className="text-sm text-muted-foreground">{conversations.length}</span>
         </div>
         {conversationsQuery.isPending ? (
-          <div className="flex items-center justify-center py-16 text-muted-foreground" aria-label="Loading conversations">
+          <div
+            className="flex items-center justify-center py-16 text-muted-foreground"
+            aria-label="Loading conversations"
+          >
             <Loader2 className="size-5 animate-spin" />
           </div>
         ) : conversationsQuery.isError ? (
           <Card className="surface-card border-0">
             <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-              <p className="text-sm text-muted-foreground">Your conversations could not be loaded.</p>
-              <Button variant="secondary" onClick={() => void conversationsQuery.refetch()}>Try again</Button>
+              <p className="text-sm text-muted-foreground">
+                Your conversations could not be loaded.
+              </p>
+              <Button variant="secondary" onClick={() => void conversationsQuery.refetch()}>
+                Try again
+              </Button>
             </CardContent>
           </Card>
         ) : conversations.length === 0 ? (
@@ -71,9 +87,13 @@ function ConversationHistoryPage() {
               <MessageSquare className="size-9 text-muted-foreground" />
               <div>
                 <h3 className="font-medium">No conversations yet</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Start a conversation with Kisan Dost.</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Start a conversation with Kisan Dost.
+                </p>
               </div>
-              <Button onClick={() => void startConversation()}><Plus className="mr-2 size-4" /> New conversation</Button>
+              <Button onClick={() => void startConversation()}>
+                <Plus className="mr-2 size-4" /> New conversation
+              </Button>
             </CardContent>
           </Card>
         ) : (
@@ -89,11 +109,14 @@ function ConversationHistoryPage() {
                   <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{conversation.title}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{conversation.field_id ? "Field-specific advice" : "General advice"}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {conversation.field_id ? "Field-specific advice" : "General advice"}
+                    </p>
                   </div>
                 </div>
                 <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <Clock3 className="size-3.5" /> {new Date(conversation.updated_at).toLocaleDateString()}
+                  <Clock3 className="size-3.5" />{" "}
+                  {new Date(conversation.updated_at).toLocaleDateString()}
                 </span>
               </Link>
             ))}
