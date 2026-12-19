@@ -9,7 +9,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import logo from "@/assets/logo-shield.png";
 
 const searchSchema = z.object({
@@ -81,15 +80,15 @@ function AuthPage() {
   const googleSignIn = async () => {
     setBusy("google");
     sessionStorage.setItem("terrasense:next", next);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    // Supabase's own Google OAuth, so sign-in works outside Lovable hosting (e.g. Render).
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}${next}` },
     });
-    if (result.error) {
+    if (error) {
       setBusy(null);
-      return toast.error(result.error.message ?? "Google sign-in failed");
+      return toast.error(error.message ?? "Google sign-in failed");
     }
-    if (result.redirected) return;
-    router.navigate({ to: next });
   };
 
   return (
